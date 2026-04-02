@@ -46,3 +46,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Spectrogram reference artifacts (local only)
+spectrogram_visualizer.py
+spectrogram_matplotlib.py
+spectrogram_visualizer.ipynb
+spek_spectrogram.html
+spek_spectrogram_matplotlib.png
