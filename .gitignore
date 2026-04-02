@@ -46,6 +46,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
 
 # Spectrogram reference artifacts (local only)
 spectrogram_visualizer.py

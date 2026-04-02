@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 enum AuthenticityVerdict { real, fake, inconclusive }
 
@@ -35,14 +37,17 @@ class SpectrogramResult {
 }
 
 class SpectrogramService {
+  static const MethodChannel _decoderChannel = MethodChannel('losslesso/decoder');
+
   Future<SpectrogramResult> generateMatrix(String filePath, {int? preferredSampleRate}) async {
     final bytes = await File(filePath).readAsBytes();
     if (_looksLikeWav(bytes)) {
       final wav = _decodeWav(bytes);
       if (wav != null) {
-        final matrices = wav.channels
-            .map((channelSamples) => _buildFrequencyMatrix(channelSamples, wav.sampleRate))
-            .toList();
+        final matrices = <List<List<double>>>[];
+        for (final channelSamples in wav.channels) {
+          matrices.add(await _buildFrequencyMatrixAsync(channelSamples, wav.sampleRate));
+        }
         final maxFrequencyHz = wav.sampleRate > 48000 ? wav.sampleRate : wav.sampleRate ~/ 2;
         final cutoff = _estimateCutoffHz(matrices.first, maxFrequencyHz);
         final diagnosis = _autoDiagnose(matrices.first, maxFrequencyHz, true, cutoff);
@@ -60,6 +65,41 @@ class SpectrogramService {
           realEvidence: diagnosis.realEvidence,
           fakeEvidence: diagnosis.fakeEvidence,
         );
+      }
+    }
+
+    final decodedWavPath = await _decodeToTemporaryWav(filePath);
+    if (decodedWavPath != null) {
+      try {
+        final decodedBytes = await File(decodedWavPath).readAsBytes();
+        final wav = _decodeWav(decodedBytes);
+        if (wav != null) {
+          final matrices = <List<List<double>>>[];
+          for (final channelSamples in wav.channels) {
+            matrices.add(await _buildFrequencyMatrixAsync(channelSamples, wav.sampleRate));
+          }
+          final maxFrequencyHz = wav.sampleRate > 48000 ? wav.sampleRate : wav.sampleRate ~/ 2;
+          final cutoff = _estimateCutoffHz(matrices.first, maxFrequencyHz);
+          final diagnosis = _autoDiagnose(matrices.first, maxFrequencyHz, true, cutoff);
+          return SpectrogramResult(
+            channelMatrices: matrices,
+            isRealFrequency: true,
+            description: 'Espectrograma calculado desde PCM decodificado (FFmpeg) con canales separados.',
+            sampleRate: wav.sampleRate,
+            maxFrequencyHz: maxFrequencyHz,
+            feedback: _buildFeedback(maxFrequencyHz: maxFrequencyHz, diagnosis: diagnosis, cutoff: cutoff, isReal: true),
+            estimatedCutoffHz: cutoff,
+            autoVerdict: diagnosis.verdict,
+            confidence: diagnosis.confidence,
+            shortSummary: diagnosis.summary,
+            realEvidence: diagnosis.realEvidence,
+            fakeEvidence: diagnosis.fakeEvidence,
+          );
+        }
+      } finally {
+        try {
+          await File(decodedWavPath).delete();
+        } catch (_) {}
       }
     }
 
@@ -158,41 +198,11 @@ class SpectrogramService {
     return samplesByChannel.where((samples) => samples.isNotEmpty).toList();
   }
 
-  List<List<double>> _buildFrequencyMatrix(List<double> samples, int sampleRate) {
-    const timeColumns = 640;
-    const windowSize = 512;
-    final freqRows = (windowSize ~/ 2) + 1;
-    const upperRangeDb = 0.0;
-    const lowerRangeDb = -120.0;
-    final matrix = List.generate(freqRows, (_) => List.filled(timeColumns, 0.0));
-
-    final safeSamples = samples.length < windowSize ? [...samples, ...List.filled(windowSize - samples.length, 0.0)] : samples;
-    final hop = max(1, (safeSamples.length / timeColumns).floor());
-    final maxBin = windowSize ~/ 2;
-
-    for (int column = 0; column < timeColumns; column++) {
-      final center = min(safeSamples.length - 1, column * hop + windowSize ~/ 2);
-      final start = max(0, center - windowSize ~/ 2);
-      final window = List<double>.filled(windowSize, 0.0);
-
-      for (int i = 0; i < windowSize; i++) {
-        final sampleIndex = start + i;
-        if (sampleIndex < safeSamples.length) {
-          final windowFactor = 0.54 - 0.46 * cos((2 * pi * i) / (windowSize - 1));
-          window[i] = safeSamples[sampleIndex] * windowFactor;
-        }
-      }
-
-      final dftDb = _computeDFTDb(window, maxBin);
-
-      for (int row = 0; row < freqRows; row++) {
-        final bin = row.clamp(0, maxBin);
-        final value = dftDb[bin].clamp(lowerRangeDb, upperRangeDb);
-        matrix[freqRows - row - 1][column] = (value - lowerRangeDb) / (upperRangeDb - lowerRangeDb);
-      }
-    }
-
-    return matrix;
+  Future<List<List<double>>> _buildFrequencyMatrixAsync(List<double> samples, int sampleRate) async {
+    return compute(
+      _buildFrequencyMatrixInIsolate,
+      <String, dynamic>{'samples': samples, 'sampleRate': sampleRate},
+    );
   }
 
   List<List<double>> _buildFallbackMatrix(Uint8List bytes) {
@@ -210,31 +220,6 @@ class SpectrogramService {
     }
 
     return _normalizeMatrix(matrix);
-  }
-
-  List<double> _computeDFTDb(List<double> window, int maxBin) {
-    final n = window.length;
-    final out = List<double>.filled(maxBin + 1, -140.0);
-    final n2 = n * n;
-
-    for (int bin = 0; bin <= maxBin; bin++) {
-      var real = 0.0;
-      var imag = 0.0;
-      final binAngle = 2 * pi * bin / n;
-
-      for (int i = 0; i < n; i++) {
-        final angle = binAngle * i;
-        final cosA = cos(angle);
-        final sinA = sin(angle);
-        real += window[i] * cosA;
-        imag -= window[i] * sinA;
-      }
-
-      final power = ((real * real) + (imag * imag)) / n2;
-      out[bin] = 10.0 * log(max(1e-14, power)) / ln10;
-    }
-
-    return out;
   }
 
   List<List<double>> _normalizeMatrix(List<List<double>> matrix) {
@@ -402,6 +387,19 @@ class SpectrogramService {
     final value = _readUint32(bytes, offset);
     return value & 0x80000000 != 0 ? value - 0x100000000 : value;
   }
+
+  Future<String?> _decodeToTemporaryWav(String inputPath) async {
+    if (!Platform.isAndroid) return null;
+    try {
+      final path = await _decoderChannel.invokeMethod<String>('decodeToWav', <String, dynamic>{
+        'inputPath': inputPath,
+      });
+      if (path != null && path.isNotEmpty && await File(path).exists()) {
+        return path;
+      }
+    } catch (_) {}
+    return null;
+  }
 }
 
 class _WavData {
@@ -425,4 +423,74 @@ class _Diagnosis {
   final String summary;
   final List<String> realEvidence;
   final List<String> fakeEvidence;
+}
+
+List<List<double>> _buildFrequencyMatrixInIsolate(Map<String, dynamic> payload) {
+  final samples = (payload['samples'] as List).cast<double>();
+  final sampleRate = payload['sampleRate'] as int;
+
+  const timeColumns = 220;
+  const windowSize = 512;
+  const freqRows = 128;
+  const upperRangeDb = 0.0;
+  const lowerRangeDb = -120.0;
+
+  final matrix = List.generate(freqRows, (_) => List.filled(timeColumns, 0.0));
+  final trimmed = samples.length > sampleRate * 90 ? samples.sublist(0, sampleRate * 90) : samples;
+  final safeSamples = trimmed.length < windowSize ? [...trimmed, ...List.filled(windowSize - trimmed.length, 0.0)] : trimmed;
+  final hop = max(1, (safeSamples.length / timeColumns).floor());
+  final maxBin = windowSize ~/ 2;
+
+  final rowToBin = List<int>.generate(
+    freqRows,
+    (row) => ((row / (freqRows - 1)) * maxBin).round().clamp(0, maxBin),
+  );
+  final uniqueBins = rowToBin.toSet().toList()..sort();
+
+  final cosTable = List<Float64List>.generate(uniqueBins.last + 1, (_) => Float64List(windowSize));
+  final sinTable = List<Float64List>.generate(uniqueBins.last + 1, (_) => Float64List(windowSize));
+
+  for (int bin = 0; bin <= uniqueBins.last; bin++) {
+    final binAngle = 2 * pi * bin / windowSize;
+    for (int i = 0; i < windowSize; i++) {
+      final angle = binAngle * i;
+      cosTable[bin][i] = cos(angle);
+      sinTable[bin][i] = sin(angle);
+    }
+  }
+
+  for (int column = 0; column < timeColumns; column++) {
+    final center = min(safeSamples.length - 1, column * hop + windowSize ~/ 2);
+    final start = max(0, center - windowSize ~/ 2);
+    final window = List<double>.filled(windowSize, 0.0);
+
+    for (int i = 0; i < windowSize; i++) {
+      final sampleIndex = start + i;
+      if (sampleIndex < safeSamples.length) {
+        final windowFactor = 0.54 - 0.46 * cos((2 * pi * i) / (windowSize - 1));
+        window[i] = safeSamples[sampleIndex] * windowFactor;
+      }
+    }
+
+    final n2 = windowSize * windowSize;
+    final dftDbByBin = <int, double>{};
+    for (final bin in uniqueBins) {
+      var real = 0.0;
+      var imag = 0.0;
+      for (int i = 0; i < windowSize; i++) {
+        real += window[i] * cosTable[bin][i];
+        imag -= window[i] * sinTable[bin][i];
+      }
+      final power = ((real * real) + (imag * imag)) / n2;
+      dftDbByBin[bin] = 10.0 * log(max(1e-14, power)) / ln10;
+    }
+
+    for (int row = 0; row < freqRows; row++) {
+      final bin = rowToBin[row];
+      final value = (dftDbByBin[bin] ?? lowerRangeDb).clamp(lowerRangeDb, upperRangeDb);
+      matrix[freqRows - row - 1][column] = (value - lowerRangeDb) / (upperRangeDb - lowerRangeDb);
+    }
+  }
+
+  return matrix;
 }

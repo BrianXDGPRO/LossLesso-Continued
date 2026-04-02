@@ -233,14 +233,15 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
                         height: 1000,
                         child: Padding(
                           padding: const EdgeInsets.all(16),
-                          child: CustomPaint(
-                            painter: _VerticalSpectrogramPainter(
-                              matrix,
-                              maxFrequencyHz,
+                          child: RepaintBoundary(
+                            child: _SpectrogramSnapshotView(
+                              matrix: matrix,
+                              maxFrequencyHz: maxFrequencyHz,
                               durationSeconds: durationSeconds,
                               streamHeader: streamHeader,
+                              width: 2000,
+                              height: 1400,
                             ),
-                            child: const SizedBox.expand(),
                           ),
                         ),
                       ),
@@ -472,14 +473,15 @@ class _SpectrogramPanel extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Expanded(
-                    child: CustomPaint(
-                      painter: _VerticalSpectrogramPainter(
-                        matrix,
-                        maxFrequencyHz,
+                    child: RepaintBoundary(
+                      child: _SpectrogramSnapshotView(
+                        matrix: matrix,
+                        maxFrequencyHz: maxFrequencyHz,
                         durationSeconds: durationSeconds,
                         streamHeader: streamHeader,
+                        width: 980,
+                        height: 420,
                       ),
-                      child: const SizedBox.expand(),
                     ),
                   ),
                 ],
@@ -492,13 +494,15 @@ class _SpectrogramPanel extends StatelessWidget {
   }
 }
 class _VerticalSpectrogramPainter extends CustomPainter {
+  static final Expando<ui.Picture> _pictureCache = Expando<ui.Picture>('spekPlotPicture');
+
   _VerticalSpectrogramPainter(
     this.matrix,
     this.maxFrequencyHz, {
     required this.durationSeconds,
     required this.streamHeader,
   }) {
-    _precomputeColorMap();
+    _loadOrBuildPicture();
   }
 
   final List<List<double>> matrix;
@@ -509,7 +513,15 @@ class _VerticalSpectrogramPainter extends CustomPainter {
   late int _plotRows;
   late int _plotCols;
 
-  void _precomputeColorMap() {
+  void _loadOrBuildPicture() {
+    final cached = _pictureCache[matrix];
+    if (cached != null) {
+      _plotRows = matrix.length;
+      _plotCols = matrix.first.length;
+      _plotPicture = cached;
+      return;
+    }
+
     _plotRows = matrix.length;
     _plotCols = matrix.first.length;
     final recorder = ui.PictureRecorder();
@@ -549,6 +561,7 @@ class _VerticalSpectrogramPainter extends CustomPainter {
     }
 
     _plotPicture = recorder.endRecording();
+    _pictureCache[matrix] = _plotPicture;
   }
 
   @override
@@ -741,6 +754,110 @@ class _VerticalSpectrogramPainter extends CustomPainter {
     final minutes = totalSeconds ~/ 60;
     final seconds = totalSeconds % 60;
     return '$minutes:${seconds.toString().padLeft(2, '0')}';
+  }
+}
+
+class _SpectrogramSnapshotView extends StatelessWidget {
+  const _SpectrogramSnapshotView({
+    required this.matrix,
+    required this.maxFrequencyHz,
+    required this.durationSeconds,
+    required this.streamHeader,
+    required this.width,
+    required this.height,
+  });
+
+  final List<List<double>> matrix;
+  final int maxFrequencyHz;
+  final double durationSeconds;
+  final String streamHeader;
+  final int width;
+  final int height;
+
+  @override
+  Widget build(BuildContext context) {
+    final future = _SpectrogramSnapshotStore.getOrCreate(
+      matrix: matrix,
+      maxFrequencyHz: maxFrequencyHz,
+      durationSeconds: durationSeconds,
+      streamHeader: streamHeader,
+      width: width,
+      height: height,
+    );
+
+    return FutureBuilder<ui.Image>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.hasData) {
+          return RawImage(
+            image: snapshot.data,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.none,
+          );
+        }
+        return const Center(
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SpectrogramSnapshotStore {
+  static final Map<String, Future<ui.Image>> _cache = <String, Future<ui.Image>>{};
+
+  static Future<ui.Image> getOrCreate({
+    required List<List<double>> matrix,
+    required int maxFrequencyHz,
+    required double durationSeconds,
+    required String streamHeader,
+    required int width,
+    required int height,
+  }) {
+    final key = '${identityHashCode(matrix)}|$maxFrequencyHz|${durationSeconds.round()}|$width|$height|$streamHeader';
+    final existing = _cache[key];
+    if (existing != null) return existing;
+
+    final future = _render(
+      matrix: matrix,
+      maxFrequencyHz: maxFrequencyHz,
+      durationSeconds: durationSeconds,
+      streamHeader: streamHeader,
+      width: width,
+      height: height,
+    );
+    _cache[key] = future;
+
+    if (_cache.length > 24) {
+      _cache.remove(_cache.keys.first);
+    }
+
+    return future;
+  }
+
+  static Future<ui.Image> _render({
+    required List<List<double>> matrix,
+    required int maxFrequencyHz,
+    required double durationSeconds,
+    required String streamHeader,
+    required int width,
+    required int height,
+  }) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final painter = _VerticalSpectrogramPainter(
+      matrix,
+      maxFrequencyHz,
+      durationSeconds: durationSeconds,
+      streamHeader: streamHeader,
+    );
+    painter.paint(canvas, Size(width.toDouble(), height.toDouble()));
+    final picture = recorder.endRecording();
+    return picture.toImage(width, height);
   }
 }
 
