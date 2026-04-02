@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/ui/app_scaffold.dart';
 import '../../../../shared/widgets/premium_section_header.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
+
+  static final Uri _githubUri = Uri.parse('https://github.com/LuisNafate');
+
+  Future<void> _openGithub() async {
+    await launchUrl(_githubUri, mode: LaunchMode.externalApplication);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,35 +27,41 @@ class SettingsPage extends StatelessWidget {
         ),
         child: ListView(
           padding: const EdgeInsets.all(20),
-          children: const [
-            PremiumSectionHeader(
-              title: 'Configuracion local',
-              subtitle: 'El foco es un flujo offline, rapido y consistente.',
+          children: [
+            const PremiumSectionHeader(
+              title: 'Creditos',
+              subtitle: 'Referencias y autoria del proyecto.',
             ),
             Card(
-              child: SwitchListTile(
-                value: true,
-                onChanged: null,
-                title: Text('Modo offline estricto'),
-                subtitle: Text('No usa red para metadata ni analisis.'),
+              child: ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: const Text('Desarrollo y diseño'),
+                subtitle: const Text('Luis Nafate'),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: _openGithub,
               ),
             ),
             Card(
               child: ListTile(
+                leading: const Icon(Icons.code),
+                title: const Text('GitHub'),
+                subtitle: const Text('github.com/LuisNafate'),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: _openGithub,
+              ),
+            ),
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.graphic_eq),
                 title: Text('Motor de analisis'),
                 subtitle: Text('MVP heuristico v1, preparado para TFLite.'),
               ),
             ),
-            Card(
+            const Card(
               child: ListTile(
+                leading: Icon(Icons.graphic_eq),
                 title: Text('Espectrograma'),
                 subtitle: Text('FFT real para WAV PCM y fallback aproximado para otros formatos.'),
-              ),
-            ),
-            Card(
-              child: ListTile(
-                title: Text('Plataforma objetivo'),
-                subtitle: Text('Android'),
               ),
             ),
           ],
