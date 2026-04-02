@@ -159,9 +159,11 @@ class SpectrogramService {
   }
 
   List<List<double>> _buildFrequencyMatrix(List<double> samples, int sampleRate) {
-    const timeColumns = 128;
-    const freqRows = 96;
+    const timeColumns = 640;
     const windowSize = 512;
+    final freqRows = (windowSize ~/ 2) + 1;
+    const upperRangeDb = 0.0;
+    const lowerRangeDb = -120.0;
     final matrix = List.generate(freqRows, (_) => List.filled(timeColumns, 0.0));
 
     final safeSamples = samples.length < windowSize ? [...samples, ...List.filled(windowSize - samples.length, 0.0)] : samples;
@@ -181,17 +183,16 @@ class SpectrogramService {
         }
       }
 
-      final dftMagnitudes = _computeDFT(window, maxBin);
+      final dftDb = _computeDFTDb(window, maxBin);
 
       for (int row = 0; row < freqRows; row++) {
-        final normalized = row / (freqRows - 1);
-        final logScale = pow(10.0, normalized * 2.0).toDouble() - 1;
-        final bin = (1 + ((logScale / 9.0) * (maxBin - 1))).clamp(0, maxBin - 1).toInt();
-        matrix[freqRows - row - 1][column] = dftMagnitudes[bin];
+        final bin = row.clamp(0, maxBin);
+        final value = dftDb[bin].clamp(lowerRangeDb, upperRangeDb);
+        matrix[freqRows - row - 1][column] = (value - lowerRangeDb) / (upperRangeDb - lowerRangeDb);
       }
     }
 
-    return _normalizeMatrix(matrix);
+    return matrix;
   }
 
   List<List<double>> _buildFallbackMatrix(Uint8List bytes) {
@@ -211,15 +212,16 @@ class SpectrogramService {
     return _normalizeMatrix(matrix);
   }
 
-  List<double> _computeDFT(List<double> window, int maxBin) {
+  List<double> _computeDFTDb(List<double> window, int maxBin) {
     final n = window.length;
-    final magnitudes = List<double>.filled(maxBin, 0.0);
-    
-    for (int bin = 0; bin < maxBin; bin++) {
+    final out = List<double>.filled(maxBin + 1, -140.0);
+    final n2 = n * n;
+
+    for (int bin = 0; bin <= maxBin; bin++) {
       var real = 0.0;
       var imag = 0.0;
       final binAngle = 2 * pi * bin / n;
-      
+
       for (int i = 0; i < n; i++) {
         final angle = binAngle * i;
         final cosA = cos(angle);
@@ -227,11 +229,12 @@ class SpectrogramService {
         real += window[i] * cosA;
         imag -= window[i] * sinA;
       }
-      
-      magnitudes[bin] = sqrt(real * real + imag * imag) / n;
+
+      final power = ((real * real) + (imag * imag)) / n2;
+      out[bin] = 10.0 * log(max(1e-14, power)) / ln10;
     }
-    
-    return magnitudes;
+
+    return out;
   }
 
   List<List<double>> _normalizeMatrix(List<List<double>> matrix) {

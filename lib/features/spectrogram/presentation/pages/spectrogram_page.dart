@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/providers.dart';
@@ -139,6 +141,8 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
                           height: panelHeight,
                           title: 'Channel 1',
                           streamLabel: _buildStreamLabel(0),
+                          streamHeader: _buildSpekHeader(0),
+                          durationSeconds: ((_song?.durationMs ?? 60000) / 1000).clamp(1, 24 * 3600).toDouble(),
                           matrix: _channels!.first,
                           maxFrequencyHz: _maxFrequencyHz ?? 20000,
                           onTap: () => _openZoom(context, title: 'Channel 1', streamLabel: _buildStreamLabel(0), matrix: _channels!.first),
@@ -148,6 +152,8 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
                           height: panelHeight,
                           title: _channels!.length > 1 ? 'Channel 2' : 'Channel 1',
                           streamLabel: _buildStreamLabel(_channels!.length > 1 ? 1 : 0),
+                          streamHeader: _buildSpekHeader(_channels!.length > 1 ? 1 : 0),
+                          durationSeconds: ((_song?.durationMs ?? 60000) / 1000).clamp(1, 24 * 3600).toDouble(),
                           matrix: _channels!.length > 1 ? _channels![1] : _channels!.first,
                           maxFrequencyHz: _maxFrequencyHz ?? 20000,
                           onTap: () => _openZoom(
@@ -171,6 +177,8 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
     required List<List<double>> matrix,
   }) async {
     final maxFrequencyHz = _maxFrequencyHz ?? 20000;
+    final durationSeconds = ((_song?.durationMs ?? 60000) / 1000).clamp(1, 24 * 3600).toDouble();
+    final streamHeader = _buildSpekHeader(title.contains('2') ? 1 : 0);
 
     await showDialog<void>(
       context: context,
@@ -226,7 +234,12 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
                         child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: CustomPaint(
-                            painter: _VerticalSpectrogramPainter(matrix, maxFrequencyHz),
+                            painter: _VerticalSpectrogramPainter(
+                              matrix,
+                              maxFrequencyHz,
+                              durationSeconds: durationSeconds,
+                              streamHeader: streamHeader,
+                            ),
                             child: const SizedBox.expand(),
                           ),
                         ),
@@ -250,6 +263,19 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
     final channels = song.channels ?? 2;
     final format = song.format.toUpperCase();
     return 'Stream ${index + 1}/$channels • $format • ${bitrate > 0 ? '$bitrate kbps' : 'sin bitrate'} • $sr Hz';
+  }
+
+  String _buildSpekHeader(int index) {
+    final song = _song;
+    if (song == null) {
+      return 'Stream ${index + 1} (L+R) Audio, 44.1 kHz, 16 bit, 2 ch';
+    }
+    final sampleRate = song.sampleRate ?? 44100;
+    final bitDepth = song.bitDepth ?? 16;
+    final channels = song.channels ?? 2;
+    final side = channels > 1 ? 'L+R' : 'Mono';
+    final sampleRateKhz = (sampleRate / 1000).toStringAsFixed(1);
+    return 'Stream ${index + 1} ($side) Audio, $sampleRateKhz kHz, $bitDepth bit, $channels ch';
   }
 }
 
@@ -397,6 +423,8 @@ class _SpectrogramPanel extends StatelessWidget {
     required this.height,
     required this.title,
     required this.streamLabel,
+    required this.streamHeader,
+    required this.durationSeconds,
     required this.matrix,
     required this.maxFrequencyHz,
     required this.onTap,
@@ -405,6 +433,8 @@ class _SpectrogramPanel extends StatelessWidget {
   final double height;
   final String title;
   final String streamLabel;
+  final String streamHeader;
+  final double durationSeconds;
   final List<List<double>> matrix;
   final int maxFrequencyHz;
   final VoidCallback onTap;
@@ -443,7 +473,12 @@ class _SpectrogramPanel extends StatelessWidget {
                   const SizedBox(height: 8),
                   Expanded(
                     child: CustomPaint(
-                      painter: _VerticalSpectrogramPainter(matrix, maxFrequencyHz),
+                      painter: _VerticalSpectrogramPainter(
+                        matrix,
+                        maxFrequencyHz,
+                        durationSeconds: durationSeconds,
+                        streamHeader: streamHeader,
+                      ),
                       child: const SizedBox.expand(),
                     ),
                   ),
@@ -457,38 +492,74 @@ class _SpectrogramPanel extends StatelessWidget {
   }
 }
 class _VerticalSpectrogramPainter extends CustomPainter {
-  _VerticalSpectrogramPainter(this.matrix, this.maxFrequencyHz) {
+  _VerticalSpectrogramPainter(
+    this.matrix,
+    this.maxFrequencyHz, {
+    required this.durationSeconds,
+    required this.streamHeader,
+  }) {
     _precomputeColorMap();
   }
 
   final List<List<double>> matrix;
   final int maxFrequencyHz;
-  late List<List<Color>> _colorCache;
+  final double durationSeconds;
+  final String streamHeader;
+  late ui.Picture _plotPicture;
+  late int _plotRows;
+  late int _plotCols;
 
   void _precomputeColorMap() {
-    final rows = matrix.length;
-    final cols = matrix.first.length;
-    _colorCache = List<List<Color>>.generate(rows, (row) {
-      return List<Color>.generate(cols, (col) {
-        final amplitude = matrix[row][col].clamp(0.0, 1.0);
-        return _frequencyColor(amplitude);
-      });
-    });
+    _plotRows = matrix.length;
+    _plotCols = matrix.first.length;
+    final recorder = ui.PictureRecorder();
+    final c = Canvas(recorder);
+    final w = _plotCols.toDouble();
+    final h = _plotRows.toDouble();
+
+    c.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0xFF000000));
+
+    final corePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    final glowPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    for (int col = 0; col < _plotCols; col++) {
+      final x = col + 0.5;
+      for (int row = 0; row < _plotRows; row++) {
+        final amp = _smoothValue(row, col).clamp(0.0, 1.0);
+        if (amp < 0.035) continue;
+
+        final y = (_plotRows - row - 1).toDouble();
+        final halfLen = (0.25 + (amp * 0.95)).clamp(0.25, 1.35);
+        final color = _frequencyColor(amp);
+
+        glowPaint
+          ..strokeWidth = 0.95
+          ..color = color.withValues(alpha: (0.18 + amp * 0.34).clamp(0.0, 1.0));
+        c.drawLine(Offset(x, y - halfLen), Offset(x, y + halfLen), glowPaint);
+
+        corePaint
+          ..strokeWidth = 0.62
+          ..color = color.withValues(alpha: (0.28 + amp * 0.62).clamp(0.0, 1.0));
+        c.drawLine(Offset(x, y - (halfLen * 0.85)), Offset(x, y + (halfLen * 0.85)), corePaint);
+      }
+    }
+
+    _plotPicture = recorder.endRecording();
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     const leftPad = 48.0;
-    const rightPad = 46.0;
-    const topPad = 8.0;
-    const bottomPad = 26.0;
+    const rightPad = 74.0;
+    const topPad = 30.0;
+    const bottomPad = 30.0;
 
-    final rows = matrix.length;
-    final cols = matrix.first.length;
     final plotWidth = size.width - leftPad - rightPad;
     final plotHeight = size.height - topPad - bottomPad;
-    final cellWidth = plotWidth / cols;
-    final cellHeight = plotHeight / rows;
 
     canvas.save();
     canvas.translate(leftPad, topPad);
@@ -515,89 +586,161 @@ class _VerticalSpectrogramPainter extends CustomPainter {
       canvas.drawLine(Offset(x, 0), Offset(x, plotHeight), gridPaint);
     }
 
-    final fillPaint = Paint()..style = PaintingStyle.fill;
+    // Draw pre-rendered spectrogram snapshot (optimized, capture-like)
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(0, 0, plotWidth, plotHeight));
+    canvas.scale(plotWidth / _plotCols, plotHeight / _plotRows);
+    canvas.drawPicture(_plotPicture);
+    canvas.restore();
 
-    // Draw heatmap cells (Spek style)
-    for (int col = 0; col < cols; col++) {
-      final x = col * cellWidth;
-      for (int row = 0; row < rows; row++) {
-        final amplitude = matrix[row][col].clamp(0.0, 1.0);
-        if (amplitude < 0.01) continue;
-
-        final y = plotHeight - (row + 1) * cellHeight;
-        final color = _colorCache[row][col];
-        fillPaint.color = color;
-
-        canvas.drawRect(
-          Rect.fromLTWH(x, y, cellWidth, cellHeight),
-          fillPaint,
-        );
-      }
+    final axisStyle = const TextStyle(color: Colors.white70, fontSize: 10);
+    final freqTicks = <int>[
+      0,
+      5000,
+      10000,
+      15000,
+      20000,
+      if (maxFrequencyHz > 22000) maxFrequencyHz,
+    ];
+    for (final freq in freqTicks) {
+      final y = plotHeight - (freq / maxFrequencyHz) * plotHeight;
+      _drawLabel(canvas, Offset(-10, y - 6), _formatFrequency(freq), axisStyle, alignRight: true);
     }
 
-    final axisStyle = const TextStyle(color: Colors.white60, fontSize: 10);
-    _drawLabel(canvas, Offset(-12, plotHeight - 8), _formatFrequency(0), axisStyle, alignRight: true);
-    _drawLabel(canvas, Offset(-12, plotHeight * 0.75), _formatFrequency((maxFrequencyHz * 0.25).round()), axisStyle, alignRight: true);
-    _drawLabel(canvas, Offset(-12, plotHeight * 0.5), _formatFrequency((maxFrequencyHz * 0.5).round()), axisStyle, alignRight: true);
-    _drawLabel(canvas, Offset(-12, plotHeight * 0.25), _formatFrequency((maxFrequencyHz * 0.75).round()), axisStyle, alignRight: true);
-    _drawLabel(canvas, Offset(-12, 0), _formatFrequency(maxFrequencyHz), axisStyle, alignRight: true);
-    _drawLabel(canvas, Offset(plotWidth * 0.02, plotHeight + 4), 'Time', axisStyle);
-    _drawLabel(canvas, Offset(plotWidth - 54, plotHeight + 4), 'End', axisStyle);
+    const timeTickCount = 6;
+    for (int i = 0; i <= timeTickCount; i++) {
+      final x = plotWidth * (i / timeTickCount);
+      final sec = (durationSeconds * (i / timeTickCount)).round();
+      _drawLabel(canvas, Offset(x - 8, plotHeight + 4), _formatTime(sec), axisStyle);
+    }
+
+    _drawLabel(
+      canvas,
+      Offset(plotWidth / 2, -22),
+      streamHeader,
+      const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+      center: true,
+    );
+
+    _drawDbScale(canvas, plotWidth, plotHeight);
 
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _VerticalSpectrogramPainter oldDelegate) {
-    return oldDelegate.matrix != matrix || oldDelegate.maxFrequencyHz != maxFrequencyHz;
+    return oldDelegate.matrix != matrix ||
+        oldDelegate.maxFrequencyHz != maxFrequencyHz ||
+        oldDelegate.durationSeconds != durationSeconds ||
+        oldDelegate.streamHeader != streamHeader;
+  }
+
+  double _smoothValue(int row, int col) {
+    final current = matrix[row][col];
+    final left = col > 0 ? matrix[row][col - 1] : current;
+    final right = col < matrix[row].length - 1 ? matrix[row][col + 1] : current;
+    final up = row > 0 ? matrix[row - 1][col] : current;
+    final down = row < matrix.length - 1 ? matrix[row + 1][col] : current;
+    return (current * 0.50) + (left * 0.15) + (right * 0.15) + (up * 0.10) + (down * 0.10);
   }
 
   Color _frequencyColor(double amplitude) {
     final t = amplitude.clamp(0.0, 1.0);
-    final alpha = (0.15 + t * 0.85).clamp(0.0, 1.0);
-    
-    // Spek-style colorscale: Black → Blue → Cyan → Green → Yellow → Orange-Red → White
-    Color color;
-    if (t < 0.15) {
-      final ratio = t / 0.15;
-      color = Color.lerp(const Color(0xFF000000), const Color(0xFF1a0054), ratio)!;
-    } else if (t < 0.25) {
-      final ratio = (t - 0.15) / 0.10;
-      color = Color.lerp(const Color(0xFF1a0054), const Color(0xFF0033ff), ratio)!;
-    } else if (t < 0.35) {
-      final ratio = (t - 0.25) / 0.10;
-      color = Color.lerp(const Color(0xFF0033ff), const Color(0xFF00ccff), ratio)!;
-    } else if (t < 0.45) {
-      final ratio = (t - 0.35) / 0.10;
-      color = Color.lerp(const Color(0xFF00ccff), const Color(0xFF00ff00), ratio)!;
-    } else if (t < 0.55) {
-      final ratio = (t - 0.45) / 0.10;
-      color = Color.lerp(const Color(0xFF00ff00), const Color(0xFFffff00), ratio)!;
-    } else if (t < 0.70) {
-      final ratio = (t - 0.55) / 0.15;
-      color = Color.lerp(const Color(0xFFffff00), const Color(0xFFff6600), ratio)!;
-    } else if (t < 0.85) {
-      final ratio = (t - 0.70) / 0.15;
-      color = Color.lerp(const Color(0xFFff6600), const Color(0xFFff0000), ratio)!;
-    } else {
-      final ratio = (t - 0.85) / 0.15;
-      color = Color.lerp(const Color(0xFFff0000), const Color(0xFFffffff), ratio)!;
+    final level = (t * 0.6625).clamp(0.0, 0.6625);
+
+    double r = 0.0;
+    double g = 0.0;
+    double b = 0.0;
+
+    if (level < 0.15) {
+      r = (0.15 - level) / (0.15 + 0.075);
+      g = 0.0;
+      b = 1.0;
+    } else if (level < 0.275) {
+      r = 0.0;
+      g = (level - 0.15) / (0.275 - 0.15);
+      b = 1.0;
+    } else if (level < 0.325) {
+      r = 0.0;
+      g = 1.0;
+      b = (0.325 - level) / (0.325 - 0.275);
+    } else if (level < 0.5) {
+      r = (level - 0.325) / (0.5 - 0.325);
+      g = 1.0;
+      b = 0.0;
+    } else if (level <= 0.6625) {
+      r = 1.0;
+      g = (0.6625 - level) / (0.6625 - 0.5);
+      b = 0.0;
     }
-    
-    return color.withValues(alpha: alpha);
+
+    double cf = 1.0;
+    if (level < 0.1) {
+      cf = level / 0.1;
+    }
+
+    final rr = ((r * cf) * 255.0).round().clamp(0, 255);
+    final gg = ((g * cf) * 255.0).round().clamp(0, 255);
+    final bb = ((b * cf) * 255.0).round().clamp(0, 255);
+    return Color.fromARGB(255, rr, gg, bb);
   }
 
-  void _drawLabel(Canvas canvas, Offset offset, String text, TextStyle style, {bool alignRight = false}) {
+  void _drawDbScale(Canvas canvas, double plotWidth, double plotHeight) {
+    const barX = 14.0;
+    const barW = 14.0;
+    final rect = Rect.fromLTWH(plotWidth + barX, 0, barW, plotHeight);
+    final gradient = const LinearGradient(
+      begin: Alignment.bottomCenter,
+      end: Alignment.topCenter,
+      colors: [
+        Color(0xFF000000),
+        Color(0xFF1a0054),
+        Color(0xFF0033ff),
+        Color(0xFF00ccff),
+        Color(0xFF00ff00),
+        Color(0xFFffff00),
+        Color(0xFFff6600),
+        Color(0xFFff0000),
+        Color(0xFFffffff),
+      ],
+      stops: [0.0, 0.15, 0.25, 0.35, 0.45, 0.55, 0.70, 0.85, 1.0],
+    );
+    canvas.drawRect(rect, Paint()..shader = gradient.createShader(rect));
+    canvas.drawRect(rect, Paint()..style = PaintingStyle.stroke..strokeWidth = 0.6..color = Colors.white38);
+
+    final dbStyle = const TextStyle(color: Colors.white70, fontSize: 9);
+    for (int db = 0; db >= -120; db -= 20) {
+      final t = (db + 120) / 120;
+      final y = plotHeight - (t * plotHeight);
+      canvas.drawLine(Offset(plotWidth + barX + barW + 2, y), Offset(plotWidth + barX + barW + 6, y), Paint()..color = Colors.white60..strokeWidth = 0.6);
+      _drawLabel(canvas, Offset(plotWidth + barX + barW + 8, y - 5), '$db dB', dbStyle);
+    }
+  }
+
+  void _drawLabel(
+    Canvas canvas,
+    Offset offset,
+    String text,
+    TextStyle style, {
+    bool alignRight = false,
+    bool center = false,
+  }) {
     final span = TextSpan(text: text, style: style);
     final painter = TextPainter(text: span, textDirection: TextDirection.ltr);
     painter.layout();
-    final dx = alignRight ? offset.dx - painter.width : offset.dx;
+    final dx = center ? offset.dx - (painter.width / 2) : (alignRight ? offset.dx - painter.width : offset.dx);
     painter.paint(canvas, Offset(dx, offset.dy));
   }
 
   String _formatFrequency(int hz) {
     if (hz >= 1000) return '${(hz / 1000).toStringAsFixed(0)} kHz';
     return '$hz Hz';
+  }
+
+  String _formatTime(int totalSeconds) {
+    final minutes = totalSeconds ~/ 60;
+    final seconds = totalSeconds % 60;
+    return '$minutes:${seconds.toString().padLeft(2, '0')}';
   }
 }
 
