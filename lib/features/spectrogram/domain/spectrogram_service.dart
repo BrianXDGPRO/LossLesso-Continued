@@ -181,12 +181,13 @@ class SpectrogramService {
         }
       }
 
+      final dftMagnitudes = _computeDFT(window, maxBin);
+
       for (int row = 0; row < freqRows; row++) {
         final normalized = row / (freqRows - 1);
         final logScale = pow(10.0, normalized * 2.0).toDouble() - 1;
-        final bin = 1 + ((logScale / 9.0) * (maxBin - 1)).round();
-        final magnitude = _dftMagnitude(window, bin);
-        matrix[freqRows - row - 1][column] = magnitude;
+        final bin = (1 + ((logScale / 9.0) * (maxBin - 1))).clamp(0, maxBin - 1).toInt();
+        matrix[freqRows - row - 1][column] = dftMagnitudes[bin];
       }
     }
 
@@ -210,16 +211,27 @@ class SpectrogramService {
     return _normalizeMatrix(matrix);
   }
 
-  double _dftMagnitude(List<double> samples, int bin) {
-    var real = 0.0;
-    var imag = 0.0;
-    final n = samples.length;
-    for (int i = 0; i < n; i++) {
-      final angle = 2 * pi * bin * i / n;
-      real += samples[i] * cos(angle);
-      imag -= samples[i] * sin(angle);
+  List<double> _computeDFT(List<double> window, int maxBin) {
+    final n = window.length;
+    final magnitudes = List<double>.filled(maxBin, 0.0);
+    
+    for (int bin = 0; bin < maxBin; bin++) {
+      var real = 0.0;
+      var imag = 0.0;
+      final binAngle = 2 * pi * bin / n;
+      
+      for (int i = 0; i < n; i++) {
+        final angle = binAngle * i;
+        final cosA = cos(angle);
+        final sinA = sin(angle);
+        real += window[i] * cosA;
+        imag -= window[i] * sinA;
+      }
+      
+      magnitudes[bin] = sqrt(real * real + imag * imag) / n;
     }
-    return sqrt(real * real + imag * imag) / n;
+    
+    return magnitudes;
   }
 
   List<List<double>> _normalizeMatrix(List<List<double>> matrix) {

@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/providers.dart';
@@ -459,10 +457,24 @@ class _SpectrogramPanel extends StatelessWidget {
   }
 }
 class _VerticalSpectrogramPainter extends CustomPainter {
-  _VerticalSpectrogramPainter(this.matrix, this.maxFrequencyHz);
+  _VerticalSpectrogramPainter(this.matrix, this.maxFrequencyHz) {
+    _precomputeColorMap();
+  }
 
   final List<List<double>> matrix;
   final int maxFrequencyHz;
+  late List<List<Color>> _colorCache;
+
+  void _precomputeColorMap() {
+    final rows = matrix.length;
+    final cols = matrix.first.length;
+    _colorCache = List<List<Color>>.generate(rows, (row) {
+      return List<Color>.generate(cols, (col) {
+        final amplitude = matrix[row][col].clamp(0.0, 1.0);
+        return _frequencyColor(amplitude);
+      });
+    });
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -475,8 +487,8 @@ class _VerticalSpectrogramPainter extends CustomPainter {
     final cols = matrix.first.length;
     final plotWidth = size.width - leftPad - rightPad;
     final plotHeight = size.height - topPad - bottomPad;
-    final columnW = plotWidth / cols;
-    final rowH = plotHeight / rows;
+    final cellWidth = plotWidth / cols;
+    final cellHeight = plotHeight / rows;
 
     canvas.save();
     canvas.translate(leftPad, topPad);
@@ -500,34 +512,22 @@ class _VerticalSpectrogramPainter extends CustomPainter {
       canvas.drawLine(Offset(x, 0), Offset(x, plotHeight), gridPaint);
     }
 
-    final strokePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
+    final fillPaint = Paint()..style = PaintingStyle.fill;
 
     for (int col = 0; col < cols; col++) {
-      final x = (col + 0.5) * columnW;
-      final colStrength = _columnStrength(col);
-      final glowColor = _frequencyColor(colStrength, 0.18);
-      final coreColor = _frequencyColor(colStrength, 0.9);
-
+      final x = col * cellWidth;
       for (int row = 0; row < rows; row++) {
-        final amplitude = _smoothValue(row, col).clamp(0.0, 1.0);
-        if (amplitude < 0.05) continue;
+        final amplitude = matrix[row][col].clamp(0.0, 1.0);
+        if (amplitude < 0.02) continue;
 
-        final y = plotHeight - (row / (rows - 1)) * plotHeight;
-        final bandHalfHeight = max(1.0, rowH * (0.55 + amplitude * 2.1));
-        final alpha = (0.06 + amplitude * 0.82).clamp(0.0, 1.0);
-        final width = max(0.85, columnW * (0.15 + amplitude * 0.85));
+        final y = plotHeight - (row + 1) * cellHeight;
+        final color = _colorCache[row][col];
+        fillPaint.color = color;
 
-        strokePaint
-          ..strokeWidth = width * 1.7
-          ..color = glowColor.withValues(alpha: alpha * 0.35);
-        canvas.drawLine(Offset(x, y - bandHalfHeight), Offset(x, y + bandHalfHeight), strokePaint);
-
-        strokePaint
-          ..strokeWidth = width
-          ..color = coreColor.withValues(alpha: alpha);
-        canvas.drawLine(Offset(x, y - bandHalfHeight * 0.9), Offset(x, y + bandHalfHeight * 0.9), strokePaint);
+        canvas.drawRect(
+          Rect.fromLTWH(x, y, cellWidth, cellHeight),
+          fillPaint,
+        );
       }
     }
 
@@ -548,32 +548,27 @@ class _VerticalSpectrogramPainter extends CustomPainter {
     return oldDelegate.matrix != matrix || oldDelegate.maxFrequencyHz != maxFrequencyHz;
   }
 
-  double _columnStrength(int col) {
-    double sum = 0;
-    for (int row = 0; row < matrix.length; row++) {
-      sum += matrix[row][col].clamp(0.0, 1.0);
+  Color _frequencyColor(double amplitude) {
+    final t = amplitude.clamp(0.0, 1.0);
+    final alpha = (0.1 + t * 0.9).clamp(0.0, 1.0);
+    
+    if (t < 0.25) {
+      final ratio = t / 0.25;
+      return Color.lerp(const Color(0xFF12081F), const Color(0xFF5A1AA3), ratio)!
+          .withValues(alpha: alpha);
+    } else if (t < 0.5) {
+      final ratio = (t - 0.25) / 0.25;
+      return Color.lerp(const Color(0xFF5A1AA3), const Color(0xFFB91D8E), ratio)!
+          .withValues(alpha: alpha);
+    } else if (t < 0.75) {
+      final ratio = (t - 0.5) / 0.25;
+      return Color.lerp(const Color(0xFFB91D8E), const Color(0xFFFF6A00), ratio)!
+          .withValues(alpha: alpha);
+    } else {
+      final ratio = (t - 0.75) / 0.25;
+      return Color.lerp(const Color(0xFFFF6A00), Colors.white, ratio)!
+          .withValues(alpha: alpha);
     }
-    return (sum / matrix.length).clamp(0.0, 1.0);
-  }
-
-  double _smoothValue(int row, int col) {
-    final safeRow = row.clamp(0, matrix.length - 1);
-    final left = col > 0 ? matrix[safeRow][col - 1] : matrix[safeRow][col];
-    final center = matrix[safeRow][col];
-    final right = col < matrix[safeRow].length - 1 ? matrix[safeRow][col + 1] : matrix[safeRow][col];
-    return (left * 0.2) + (center * 0.6) + (right * 0.2);
-  }
-
-  Color _frequencyColor(double value, double alpha) {
-    final t = value.clamp(0.0, 1.0);
-    final color = t < 0.25
-        ? Color.lerp(const Color(0xFF12081F), const Color(0xFF5A1AA3), t / 0.25)!
-        : t < 0.5
-            ? Color.lerp(const Color(0xFF5A1AA3), const Color(0xFFB91D8E), (t - 0.25) / 0.25)!
-            : t < 0.75
-                ? Color.lerp(const Color(0xFFB91D8E), const Color(0xFFFF6A00), (t - 0.5) / 0.25)!
-                : Color.lerp(const Color(0xFFFF6A00), Colors.white, (t - 0.75) / 0.25)!;
-    return color.withValues(alpha: alpha);
   }
 
   void _drawLabel(Canvas canvas, Offset offset, String text, TextStyle style, {bool alignRight = false}) {
