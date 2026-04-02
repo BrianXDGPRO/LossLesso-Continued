@@ -493,20 +493,23 @@ class _VerticalSpectrogramPainter extends CustomPainter {
     canvas.save();
     canvas.translate(leftPad, topPad);
 
+    // Pure black background (Spek style)
     canvas.drawRect(
       Rect.fromLTWH(0, 0, plotWidth, plotHeight),
-      Paint()..color = const Color(0xFF05070B),
+      Paint()..color = const Color(0xFF000000),
     );
 
     final gridPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.07)
-      ..strokeWidth = 1;
+      ..color = Colors.white.withValues(alpha: 0.10)
+      ..strokeWidth = 0.5;
 
+    // Horizontal grid (frequency markers)
     for (int i = 0; i <= 5; i++) {
       final y = plotHeight - (plotHeight * i / 5);
       canvas.drawLine(Offset(0, y), Offset(plotWidth, y), gridPaint);
     }
 
+    // Vertical grid (time markers)
     for (int i = 0; i <= 4; i++) {
       final x = plotWidth * i / 4;
       canvas.drawLine(Offset(x, 0), Offset(x, plotHeight), gridPaint);
@@ -514,11 +517,12 @@ class _VerticalSpectrogramPainter extends CustomPainter {
 
     final fillPaint = Paint()..style = PaintingStyle.fill;
 
+    // Draw heatmap cells (Spek style)
     for (int col = 0; col < cols; col++) {
       final x = col * cellWidth;
       for (int row = 0; row < rows; row++) {
         final amplitude = matrix[row][col].clamp(0.0, 1.0);
-        if (amplitude < 0.02) continue;
+        if (amplitude < 0.01) continue;
 
         final y = plotHeight - (row + 1) * cellHeight;
         final color = _colorCache[row][col];
@@ -550,25 +554,37 @@ class _VerticalSpectrogramPainter extends CustomPainter {
 
   Color _frequencyColor(double amplitude) {
     final t = amplitude.clamp(0.0, 1.0);
-    final alpha = (0.1 + t * 0.9).clamp(0.0, 1.0);
+    final alpha = (0.15 + t * 0.85).clamp(0.0, 1.0);
     
-    if (t < 0.25) {
-      final ratio = t / 0.25;
-      return Color.lerp(const Color(0xFF12081F), const Color(0xFF5A1AA3), ratio)!
-          .withValues(alpha: alpha);
-    } else if (t < 0.5) {
-      final ratio = (t - 0.25) / 0.25;
-      return Color.lerp(const Color(0xFF5A1AA3), const Color(0xFFB91D8E), ratio)!
-          .withValues(alpha: alpha);
-    } else if (t < 0.75) {
-      final ratio = (t - 0.5) / 0.25;
-      return Color.lerp(const Color(0xFFB91D8E), const Color(0xFFFF6A00), ratio)!
-          .withValues(alpha: alpha);
+    // Spek-style colorscale: Black → Blue → Cyan → Green → Yellow → Orange-Red → White
+    Color color;
+    if (t < 0.15) {
+      final ratio = t / 0.15;
+      color = Color.lerp(const Color(0xFF000000), const Color(0xFF1a0054), ratio)!;
+    } else if (t < 0.25) {
+      final ratio = (t - 0.15) / 0.10;
+      color = Color.lerp(const Color(0xFF1a0054), const Color(0xFF0033ff), ratio)!;
+    } else if (t < 0.35) {
+      final ratio = (t - 0.25) / 0.10;
+      color = Color.lerp(const Color(0xFF0033ff), const Color(0xFF00ccff), ratio)!;
+    } else if (t < 0.45) {
+      final ratio = (t - 0.35) / 0.10;
+      color = Color.lerp(const Color(0xFF00ccff), const Color(0xFF00ff00), ratio)!;
+    } else if (t < 0.55) {
+      final ratio = (t - 0.45) / 0.10;
+      color = Color.lerp(const Color(0xFF00ff00), const Color(0xFFffff00), ratio)!;
+    } else if (t < 0.70) {
+      final ratio = (t - 0.55) / 0.15;
+      color = Color.lerp(const Color(0xFFffff00), const Color(0xFFff6600), ratio)!;
+    } else if (t < 0.85) {
+      final ratio = (t - 0.70) / 0.15;
+      color = Color.lerp(const Color(0xFFff6600), const Color(0xFFff0000), ratio)!;
     } else {
-      final ratio = (t - 0.75) / 0.25;
-      return Color.lerp(const Color(0xFFFF6A00), Colors.white, ratio)!
-          .withValues(alpha: alpha);
+      final ratio = (t - 0.85) / 0.15;
+      color = Color.lerp(const Color(0xFFff0000), const Color(0xFFffffff), ratio)!;
     }
+    
+    return color.withValues(alpha: alpha);
   }
 
   void _drawLabel(Canvas canvas, Offset offset, String text, TextStyle style, {bool alignRight = false}) {
