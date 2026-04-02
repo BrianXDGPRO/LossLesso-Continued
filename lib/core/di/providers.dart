@@ -1,0 +1,31 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../features/fidelity_analysis/domain/fidelity_analyzer_service.dart';
+import '../../features/import_audio/services/audio_import_service.dart';
+import '../../features/library/data/datasources/song_local_datasource.dart';
+import '../../features/library/data/repositories/song_repository_impl.dart';
+import '../../features/library/domain/repositories/song_repository.dart';
+import '../../features/spectrogram/domain/spectrogram_service.dart';
+import '../db/app_database.dart';
+import '../file/local_file_service.dart';
+
+final appDatabaseProvider = Provider<AppDatabase>((ref) => AppDatabase());
+
+final localFileServiceProvider = Provider<LocalFileService>((ref) => LocalFileService());
+
+final audioImportServiceProvider = Provider<AudioImportService>(
+  (ref) => AudioImportService(ref.watch(localFileServiceProvider)),
+);
+
+final fidelityAnalyzerServiceProvider = Provider<FidelityAnalyzerService>(
+  (ref) => FidelityAnalyzerService(),
+);
+
+final spectrogramServiceProvider = Provider<SpectrogramService>((ref) => SpectrogramService());
+
+final songLocalDataSourceProvider = Provider<SongLocalDataSource>(
+  (ref) => SongLocalDataSource(ref.watch(appDatabaseProvider)),
+);
+
+final songRepositoryProvider = Provider<SongRepository>(
+  (ref) => SongRepositoryImpl(ref.watch(songLocalDataSourceProvider)),
+);
