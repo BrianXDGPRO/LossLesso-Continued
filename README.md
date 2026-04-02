@@ -1,25 +1,64 @@
 # LOSSLESSO
 
-Aplicacion Flutter para importar audio local, analizar fidelidad y guardar historico offline.
+LOSSLESSO es una app Flutter para analisis de audio offline enfocada en fidelidad, revision visual y comparacion rapida de archivos locales. Esta pensada para Android y trabaja sin depender de servicios en la nube.
 
-## Crear proyecto base
+## Caracteristicas
 
-Si el workspace esta vacio, ejecutar:
+- Importacion local de audio con copia a la biblioteca interna.
+- Analisis heuristico de fidelidad con clasificacion y score.
+- Espectrograma vertical con zoom, escalado alto y diagnostico explicativo.
+- Historial local de analisis y canciones escaneadas en el inicio.
+- Reproduccion offline y comparticion de resultados.
+- Soporte para formatos comunes y lectura extendida de archivos hi-res segun metadata disponible.
+
+## Capturas
+
+Agrega aqui tus capturas de pantalla o un enlace a la demo cuando lo publiques.
+
+## Requisitos
+
+- Flutter 3.41 o superior.
+- Android 8.0 o superior recomendado.
+- Un dispositivo fisico o emulador Android para pruebas.
+
+## Instalacion
 
 ```bash
-flutter create . --org com.losslesso.app --platforms android
+flutter pub get
 ```
 
-Luego mantener los archivos de `lib/`, `pubspec.yaml`, `.vscode/launch.json` y `analysis_options.yaml` de este repositorio.
+## Ejecucion
 
-## Correr en VS Code
+```bash
+flutter run
+```
 
-1. Abrir carpeta del proyecto.
-2. Ejecutar `flutter pub get`.
-3. Seleccionar dispositivo Android (emulador o fisico).
-4. Ejecutar la configuracion `LOSSLESSO (Flutter)` desde Run and Debug.
+Si quieres compilar el APK de produccion:
 
-## Notas MVP
+```bash
+flutter build apk --release
+```
 
-- El espectrograma actual usa una representacion estimada desde bytes del archivo (rapida y offline).
-- La arquitectura deja preparado el reemplazo por FFT real o TensorFlow Lite.
+El APK generado queda en:
+
+```text
+build/app/outputs/flutter-apk/app-release.apk
+```
+
+## Estructura
+
+- `lib/app`: entrada principal de la app.
+- `lib/core`: routing, tema, DI, base de datos y utilidades compartidas.
+- `lib/features`: features por dominio (biblioteca, historial, importacion, reproductor, ajustes y espectrograma).
+- `lib/shared`: widgets reutilizables.
+
+## Notas tecnicas
+
+- Persistencia local con SQLite.
+- Navegacion con `go_router`.
+- Estado con `flutter_riverpod`.
+- Reproduccion con `just_audio`.
+
+## Estado del proyecto
+
+El proyecto ya incluye una version publica funcional para Android. Si vas a publicar releases, usa el APK de produccion generado por Flutter y acompana cada release con una nota corta de cambios.
