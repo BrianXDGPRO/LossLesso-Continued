@@ -1,10 +1,17 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
 import '../../../../core/di/providers.dart';
 import '../../../../core/ui/app_scaffold.dart';
 import '../../../../shared/widgets/premium_section_header.dart';
+import '../../../library/domain/entities/spectrogram_cache.dart';
 import '../../../library/domain/entities/song.dart';
 import '../../../library/presentation/providers/library_controller.dart';
 import '../../domain/spectrogram_service.dart';
@@ -19,6 +26,9 @@ class SpectrogramPage extends ConsumerStatefulWidget {
 }
 
 class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
+  static const _snapshotWidth = 980;
+  static const _snapshotHeight = 420;
+
   List<List<List<double>>>? _channels;
   Song? _song;
   String? _description;
@@ -42,23 +52,76 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
   Future<void> _load() async {
     try {
       final state = ref.read(libraryControllerProvider);
-      final song = state.songs.where((s) => s.id == widget.songId).first;
-      final result = await ref
+      var song = state.songs.where((s) => s.id == widget.songId).first;
+      final repo = ref.read(songRepositoryProvider);
+      final existingCache = await repo.getSpectrogramCacheBySongId(song.id);
+
+      SpectrogramResult? result;
+      if (existingCache?.matrixJson != null && existingCache!.matrixJson!.isNotEmpty) {
+        result = _deserializeSpectrogramResult(existingCache.matrixJson!);
+      }
+
+      result ??= await ref
           .read(spectrogramServiceProvider)
           .generateMatrix(song.filePath, preferredSampleRate: song.sampleRate);
+      final resolved = result;
+
+      // Corrige metadatos de canciones antiguas importadas con sample-rate fallback inexacto.
+      if (resolved.sampleRate != null && resolved.sampleRate! > 0 && song.sampleRate != resolved.sampleRate) {
+        song = Song(
+          id: song.id,
+          title: song.title,
+          artist: song.artist,
+          album: song.album,
+          filePath: song.filePath,
+          fileName: song.fileName,
+          format: song.format,
+          fileSize: song.fileSize,
+          importedAt: song.importedAt,
+          updatedAt: DateTime.now(),
+          durationMs: song.durationMs,
+          sampleRate: resolved.sampleRate,
+          bitrate: song.bitrate,
+          channels: song.channels,
+          bitDepth: song.bitDepth,
+        );
+        await repo.upsertSong(song);
+      }
+
+      final durationSeconds = ((song.durationMs ?? 60000) / 1000).clamp(1, 24 * 3600).toDouble();
+      final firstHeader = _buildSpekHeaderFromSong(song, 0);
+      final pngPath = await _ensureSpectrogramPng(
+        song: song,
+        matrix: resolved.channelMatrices.first,
+        maxFrequencyHz: resolved.maxFrequencyHz,
+        durationSeconds: durationSeconds,
+        streamHeader: firstHeader,
+        currentPath: existingCache?.cachePath,
+      );
+
+      await repo.saveSpectrogramCache(
+        SpectrogramCache(
+          id: existingCache?.id ?? const Uuid().v4(),
+          songId: song.id,
+          generatedAt: DateTime.now(),
+          cachePath: pngPath,
+          matrixJson: _serializeSpectrogramResult(resolved),
+        ),
+      );
+
       if (mounted) {
         setState(() {
           _song = song;
-          _channels = result.channelMatrices;
-          _description = result.description;
-          _feedback = result.feedback;
-          _shortSummary = result.shortSummary;
-          _maxFrequencyHz = result.maxFrequencyHz;
-          _estimatedCutoffHz = result.estimatedCutoffHz;
-          _confidence = result.confidence;
-          _autoVerdict = result.autoVerdict;
-          _realEvidence = result.realEvidence;
-          _fakeEvidence = result.fakeEvidence;
+          _channels = resolved.channelMatrices;
+          _description = resolved.description;
+          _feedback = resolved.feedback;
+          _shortSummary = resolved.shortSummary;
+          _maxFrequencyHz = resolved.maxFrequencyHz;
+          _estimatedCutoffHz = resolved.estimatedCutoffHz;
+          _confidence = resolved.confidence;
+          _autoVerdict = resolved.autoVerdict;
+          _realEvidence = resolved.realEvidence;
+          _fakeEvidence = resolved.fakeEvidence;
         });
       }
     } catch (e) {
@@ -68,6 +131,101 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
         });
       }
     }
+  }
+
+  String _serializeSpectrogramResult(SpectrogramResult result) {
+    return jsonEncode({
+      'channelMatrices': result.channelMatrices,
+      'isRealFrequency': result.isRealFrequency,
+      'description': result.description,
+      'sampleRate': result.sampleRate,
+      'maxFrequencyHz': result.maxFrequencyHz,
+      'feedback': result.feedback,
+      'estimatedCutoffHz': result.estimatedCutoffHz,
+      'autoVerdict': result.autoVerdict.name,
+      'confidence': result.confidence,
+      'shortSummary': result.shortSummary,
+      'realEvidence': result.realEvidence,
+      'fakeEvidence': result.fakeEvidence,
+    });
+  }
+
+  SpectrogramResult? _deserializeSpectrogramResult(String raw) {
+    try {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final channelMatricesRaw = map['channelMatrices'] as List<dynamic>;
+      final channelMatrices = channelMatricesRaw
+          .map((channel) => (channel as List<dynamic>)
+              .map((row) => (row as List<dynamic>).map((v) => (v as num).toDouble()).toList())
+              .toList())
+          .toList();
+
+      final verdictName = (map['autoVerdict'] as String?) ?? AuthenticityVerdict.inconclusive.name;
+      final verdict = AuthenticityVerdict.values.firstWhere(
+        (v) => v.name == verdictName,
+        orElse: () => AuthenticityVerdict.inconclusive,
+      );
+
+      return SpectrogramResult(
+        channelMatrices: channelMatrices,
+        isRealFrequency: map['isRealFrequency'] as bool? ?? false,
+        description: map['description'] as String? ?? 'Espectrograma cargado desde cache local.',
+        sampleRate: map['sampleRate'] as int?,
+        maxFrequencyHz: map['maxFrequencyHz'] as int? ?? 22050,
+        feedback: map['feedback'] as String? ?? '',
+        estimatedCutoffHz: map['estimatedCutoffHz'] as int? ?? 0,
+        autoVerdict: verdict,
+        confidence: (map['confidence'] as num?)?.toDouble() ?? 0.0,
+        shortSummary: map['shortSummary'] as String? ?? '',
+        realEvidence: ((map['realEvidence'] as List<dynamic>?) ?? const <dynamic>[]).map((e) => e.toString()).toList(),
+        fakeEvidence: ((map['fakeEvidence'] as List<dynamic>?) ?? const <dynamic>[]).map((e) => e.toString()).toList(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _buildSpekHeaderFromSong(Song song, int index) {
+    final sampleRate = song.sampleRate ?? 44100;
+    final bitDepth = song.bitDepth ?? 16;
+    final channels = song.channels ?? 2;
+    final side = channels > 1 ? 'L+R' : 'Mono';
+    final sampleRateKhz = (sampleRate / 1000).toStringAsFixed(1);
+    return 'Stream ${index + 1} ($side) Audio, $sampleRateKhz kHz, $bitDepth bit, $channels ch';
+  }
+
+  Future<String?> _ensureSpectrogramPng({
+    required Song song,
+    required List<List<double>> matrix,
+    required int maxFrequencyHz,
+    required double durationSeconds,
+    required String streamHeader,
+    required String? currentPath,
+  }) async {
+    if (currentPath != null && currentPath.isNotEmpty && await File(currentPath).exists()) {
+      return currentPath;
+    }
+
+    final appDir = await getApplicationDocumentsDirectory();
+    final spectrogramDir = Directory(p.join(appDir.path, 'spectrograms'));
+    if (!await spectrogramDir.exists()) {
+      await spectrogramDir.create(recursive: true);
+    }
+
+    final safeTitle = song.title.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final filePath = p.join(spectrogramDir.path, '${safeTitle}_${song.id}.png');
+    final pngBytes = await _SpectrogramSnapshotStore.renderPngBytes(
+      matrix: matrix,
+      maxFrequencyHz: maxFrequencyHz,
+      durationSeconds: durationSeconds,
+      streamHeader: streamHeader,
+      width: _snapshotWidth,
+      height: _snapshotHeight,
+    );
+
+    if (pngBytes.isEmpty) return null;
+    await File(filePath).writeAsBytes(pngBytes, flush: true);
+    return filePath;
   }
 
   @override
@@ -136,6 +294,8 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
                           manualValidation: _manualValidation,
                           onChanged: (value) => setState(() => _manualValidation = value),
                         ),
+                        const SizedBox(height: 12),
+                        const _ColorMeaningCard(),
                         const SizedBox(height: 16),
                         _SpectrogramPanel(
                           height: panelHeight,
@@ -221,31 +381,50 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
                 ),
                 const SizedBox(height: 8),
                 Expanded(
-                  child: ClipRect(
-                    child: InteractiveViewer(
-                      minScale: 1,
-                      maxScale: 5,
-                      boundaryMargin: const EdgeInsets.all(96),
-                      panEnabled: true,
-                      scaleEnabled: true,
-                      child: SizedBox(
-                        width: 1400,
-                        height: 1000,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: RepaintBoundary(
-                            child: _SpectrogramSnapshotView(
-                              matrix: matrix,
-                              maxFrequencyHz: maxFrequencyHz,
-                              durationSeconds: durationSeconds,
-                              streamHeader: streamHeader,
-                              width: 2000,
-                              height: 1400,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      const baseWidth = 1400.0;
+                      const baseHeight = 1000.0;
+                      final viewportWidth = constraints.maxWidth;
+                      final viewportHeight = constraints.maxHeight;
+                      final ratio = baseWidth / baseHeight;
+                      final fittedWidth = viewportWidth;
+                      final fittedHeight = (viewportWidth / ratio).clamp(120.0, viewportHeight);
+
+                      return Center(
+                        child: SizedBox(
+                          width: fittedWidth,
+                          height: fittedHeight,
+                          child: ClipRect(
+                            child: InteractiveViewer(
+                              constrained: false,
+                              minScale: 1,
+                              maxScale: 5,
+                              boundaryMargin: const EdgeInsets.all(48),
+                              panEnabled: true,
+                              scaleEnabled: true,
+                              child: SizedBox(
+                                width: baseWidth,
+                                height: baseHeight,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: RepaintBoundary(
+                                    child: _SpectrogramSnapshotView(
+                                      matrix: matrix,
+                                      maxFrequencyHz: maxFrequencyHz,
+                                      durationSeconds: durationSeconds,
+                                      streamHeader: streamHeader,
+                                      width: 2000,
+                                      height: 1400,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -414,6 +593,47 @@ class _EvidenceBlock extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ColorMeaningCard extends StatelessWidget {
+  const _ColorMeaningCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Leyenda: ruido vs datos del rate', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            Container(
+              height: 14,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                gradient: const LinearGradient(
+                  colors: [
+                    Color(0xFF0000FF),
+                    Color(0xFF00CCFF),
+                    Color(0xFF00FF00),
+                    Color(0xFFFFFF00),
+                    Color(0xFFFF6600),
+                    Color(0xFFFF0000),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Azul/negro: piso de ruido o energia muy baja. Verde: energia util en la señal. Amarillo/Naranja/Rojo: datos fuertes del rate y armónicos con mayor presencia.',
+              style: TextStyle(color: Colors.white70, height: 1.25),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -791,7 +1011,7 @@ class _SpectrogramSnapshotView extends StatelessWidget {
         if (snapshot.hasData) {
           return RawImage(
             image: snapshot.data,
-            fit: BoxFit.fill,
+            fit: BoxFit.contain,
             filterQuality: FilterQuality.none,
           );
         }
@@ -858,6 +1078,28 @@ class _SpectrogramSnapshotStore {
     painter.paint(canvas, Size(width.toDouble(), height.toDouble()));
     final picture = recorder.endRecording();
     return picture.toImage(width, height);
+  }
+
+  static Future<Uint8List> renderPngBytes({
+    required List<List<double>> matrix,
+    required int maxFrequencyHz,
+    required double durationSeconds,
+    required String streamHeader,
+    required int width,
+    required int height,
+  }) async {
+    final image = await _render(
+      matrix: matrix,
+      maxFrequencyHz: maxFrequencyHz,
+      durationSeconds: durationSeconds,
+      streamHeader: streamHeader,
+      width: width,
+      height: height,
+    );
+
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) return Uint8List(0);
+    return data.buffer.asUint8List();
   }
 }
 

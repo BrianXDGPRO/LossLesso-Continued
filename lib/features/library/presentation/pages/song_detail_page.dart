@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../../core/di/providers.dart';
 import '../../../../core/ui/app_scaffold.dart';
 import '../../../../shared/widgets/premium_section_header.dart';
 import '../../domain/entities/song.dart';
+import '../../domain/entities/spectrogram_cache.dart';
 import '../providers/library_controller.dart';
 
 class SongDetailPage extends ConsumerWidget {
@@ -71,6 +75,110 @@ class SongDetailPage extends ConsumerWidget {
                   ],
                 ),
               ),
+            ),
+            const SizedBox(height: 14),
+            FutureBuilder<SpectrogramCache?>(
+              future: ref.read(songRepositoryProvider).getSpectrogramCacheBySongId(currentSong.id),
+              builder: (context, snapshot) {
+                final cache = snapshot.data;
+                final cachePath = cache?.cachePath;
+                if (cachePath == null || !File(cachePath).existsSync()) {
+                  return Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        'No hay PNG de espectrograma guardado todavia. Abre la vista de espectrograma para generarlo automaticamente.',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                  );
+                }
+
+                final pngPath = cachePath;
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('PNG de espectrograma', style: TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.file(
+                            File(pngPath),
+                            height: 140,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox(
+                              height: 140,
+                              child: Center(child: Text('No se pudo cargar el PNG guardado.')),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(pngPath, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                showDialog<void>(
+                                  context: context,
+                                  builder: (_) => Dialog(
+                                    child: InteractiveViewer(
+                                      minScale: 1,
+                                      maxScale: 5,
+                                      child: Image.file(File(pngPath), fit: BoxFit.contain),
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.visibility),
+                              label: const Text('Consultar'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                try {
+                                  final exportedPath = await ref
+                                      .read(localFileServiceProvider)
+                                      .exportFileToDevice(
+                                        pngPath,
+                                        targetFileName: '${currentSong.title}_spectrogram.png',
+                                      );
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('PNG guardado en dispositivo: $exportedPath')),
+                                  );
+                                } catch (e) {
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text('No se pudo exportar el PNG: $e')),
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.download),
+                              label: const Text('Descargar'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                await Share.shareXFiles(
+                                  [XFile(pngPath)],
+                                  text: 'Spectrogram PNG - ${currentSong.title}',
+                                );
+                              },
+                              icon: const Icon(Icons.share),
+                              label: const Text('Compartir'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 14),
             if (analysis != null)

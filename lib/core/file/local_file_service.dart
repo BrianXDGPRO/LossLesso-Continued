@@ -36,4 +36,36 @@ class LocalFileService {
       await file.delete();
     }
   }
+
+  Future<String> exportFileToDevice(String sourcePath, {required String targetFileName}) async {
+    final source = File(sourcePath);
+    if (!await source.exists()) {
+      throw Exception('El archivo origen no existe.');
+    }
+
+    Directory? baseDir;
+    if (Platform.isAndroid) {
+      final rawDownloadDir = Directory('/storage/emulated/0/Download');
+      if (await rawDownloadDir.exists()) {
+        baseDir = rawDownloadDir;
+      } else {
+        baseDir = await getExternalStorageDirectory();
+      }
+    } else {
+      baseDir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+    }
+
+    if (baseDir == null) {
+      throw Exception('No se pudo resolver un directorio de descarga.');
+    }
+
+    final targetDir = Directory(p.join(baseDir.path, 'LossLesso'));
+    if (!await targetDir.exists()) {
+      await targetDir.create(recursive: true);
+    }
+
+    final targetPath = p.join(targetDir.path, targetFileName);
+    await source.copy(targetPath);
+    return targetPath;
+  }
 }

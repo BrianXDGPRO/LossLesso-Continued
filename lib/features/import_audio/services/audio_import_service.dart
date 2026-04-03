@@ -51,6 +51,62 @@ class AudioImportService {
   _ParsedMetadata? _parseMetadata(String ext, Uint8List bytes, int fileSize) {
     if (ext == 'wav') return _parseWavMetadata(bytes);
     if (ext == 'dsf') return _parseDsfMetadata(bytes, fileSize);
+    if (ext == 'flac') return _parseFlacMetadata(bytes, fileSize);
+    return null;
+  }
+
+  _ParsedMetadata? _parseFlacMetadata(Uint8List bytes, int fileSize) {
+    if (bytes.length < 42) return null;
+    if (String.fromCharCodes(bytes.sublist(0, 4)) != 'fLaC') return null;
+
+    int offset = 4;
+    while (offset + 4 <= bytes.length) {
+      final header = bytes[offset];
+      final isLast = (header & 0x80) != 0;
+      final blockType = header & 0x7F;
+      final length = (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
+      final dataOffset = offset + 4;
+
+      if (dataOffset + length > bytes.length) {
+        return null;
+      }
+
+      if (blockType == 0 && length >= 34) {
+        final p = dataOffset + 10;
+        final sampleRate =
+            (bytes[p] << 12) | (bytes[p + 1] << 4) | ((bytes[p + 2] & 0xF0) >> 4);
+        final channels = ((bytes[p + 2] & 0x0E) >> 1) + 1;
+        final bitDepth = (((bytes[p + 2] & 0x01) << 4) | ((bytes[p + 3] & 0xF0) >> 4)) + 1;
+        final totalSamples = ((bytes[p + 3] & 0x0F) << 32) |
+            (bytes[p + 4] << 24) |
+            (bytes[p + 5] << 16) |
+            (bytes[p + 6] << 8) |
+            bytes[p + 7];
+
+        if (sampleRate <= 0 || channels <= 0 || bitDepth <= 0) {
+          return null;
+        }
+
+        final durationMs = totalSamples > 0
+            ? ((totalSamples / sampleRate) * 1000).round()
+            : null;
+        final bitrate = durationMs != null && durationMs > 0
+            ? ((fileSize * 8 * 1000) / durationMs).round()
+            : null;
+
+        return _ParsedMetadata(
+          sampleRate: sampleRate,
+          channels: channels,
+          bitDepth: bitDepth,
+          durationMs: durationMs,
+          bitrate: bitrate,
+        );
+      }
+
+      offset = dataOffset + length;
+      if (isLast) break;
+    }
+
     return null;
   }
 
@@ -178,7 +234,7 @@ class AudioImportService {
         return 2822400;
       case 'wav':
       case 'flac':
-        return 96000;
+        return 44100;
       default:
         return 44100;
     }
