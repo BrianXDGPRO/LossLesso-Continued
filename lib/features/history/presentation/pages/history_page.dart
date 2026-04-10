@@ -26,10 +26,12 @@ class HistoryPage extends ConsumerWidget {
         child: FutureBuilder(
           future: Future.microtask(() => controller.loadHistory()), // Load async correctly
           builder: (context, snapshot) {
-            if (!snapshot.hasData) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
-            final items = snapshot.data!;
+            // If there's an error or no data, we assume it's empty realistically
+            final items = (snapshot.hasData && !snapshot.hasError) ? snapshot.data! : [];
+            
             return ListView(
               padding: const EdgeInsets.all(20),
               children: [
