@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/ui/app_scaffold.dart';
 import '../../../../shared/widgets/premium_section_header.dart';
+import '../../../../shared/widgets/song_artwork.dart';
 import '../../../library/presentation/providers/library_controller.dart';
+import 'package:losslesso/l10n/app_localizations.dart';
 
 class HistoryPage extends ConsumerWidget {
   const HistoryPage({super.key});
@@ -10,20 +13,18 @@ class HistoryPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(libraryControllerProvider.notifier);
+    final state = ref.watch(libraryControllerProvider);
+    final l10n = AppLocalizations.of(context)!;
 
     return AppScaffold(
-      title: 'Historial',
+      title: l10n.analysisHistory,
       bottomNavIndex: 3,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0B0F14), Color(0xFF101820)],
-          ),
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
         ),
         child: FutureBuilder(
-          future: controller.loadHistory(),
+          future: Future.microtask(() => controller.loadHistory()), // Load async correctly
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
@@ -32,30 +33,51 @@ class HistoryPage extends ConsumerWidget {
             return ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                const PremiumSectionHeader(
-                  title: 'Analisis guardados',
-                  subtitle: 'Consulta el historial local de resultados ejecutados anteriormente.',
+                PremiumSectionHeader(
+                  title: l10n.savedAnalysis,
+                  subtitle: l10n.checkLocalHistory,
                 ),
                 if (items.isEmpty)
-                  const Card(
+                  Card(
                     child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text('Sin analisis guardados'),
+                      padding: const EdgeInsets.all(16),
+                      child: Text(l10n.noSavedAnalysis),
                     ),
                   )
                 else
-                  ...items.map(
-                    (a) => Card(
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
-                          child: const Icon(Icons.analytics_outlined),
+                  ...items.map((a) {
+                    final song = state.songs.where((s) => s.id == a.songId).firstOrNull;
+                    final songTitle = song?.title ?? l10n.unknownTrack;
+                    return Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => context.push('/analysis/${a.songId}'),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: ListTile(
+                            leading: song != null
+                                ? SongArtwork(song: song, size: 46, borderRadius: 10)
+                                : CircleAvatar(
+                                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                                    child: const Icon(Icons.analytics_outlined),
+                                  ),
+                            title: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(songTitle, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                                const SizedBox(height: 2),
+                                Text(a.fidelityLabel.name, style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                              ],
+                            ),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text('${l10n.score} ${a.fidelityScore.toStringAsFixed(1)} • ${a.heuristicVersion}'),
+                            ),
+                          ),
                         ),
-                        title: Text(a.fidelityLabel.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        subtitle: Text('Score ${a.fidelityScore.toStringAsFixed(1)} • ${a.heuristicVersion}'),
                       ),
-                    ),
-                  ),
+                    );
+                  }),
               ],
             );
           },

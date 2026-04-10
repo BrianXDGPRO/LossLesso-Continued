@@ -21,6 +21,11 @@ dependencies:
   url_launcher: ^6.3.1
   uuid: ^4.5.1
   share_plus: ^10.1.4
+  audiotags: ^1.4.5
+  intl: ^0.20.2
+  flutter_localizations:
+    sdk: flutter
+  ffmpeg_kit_flutter_new: ^4.1.0
 
 dev_dependencies:
   flutter_test:
@@ -29,3 +34,4 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  generate: true

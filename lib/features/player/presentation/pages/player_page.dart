@@ -4,6 +4,7 @@ import 'package:just_audio/just_audio.dart';
 import '../../../../core/ui/app_scaffold.dart';
 import '../../../../shared/widgets/premium_section_header.dart';
 import '../../../library/presentation/providers/library_controller.dart';
+import 'package:losslesso/l10n/app_localizations.dart';
 
 class PlayerPage extends ConsumerStatefulWidget {
   const PlayerPage({super.key, required this.songId});
@@ -35,7 +36,8 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'No se pudo reproducir: $e');
+        final l10n = AppLocalizations.of(context)!;
+        setState(() => _error = '${l10n.couldNotPlay} $e');
       }
     }
   }
@@ -48,8 +50,10 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     if (_error != null) {
-      return Scaffold(appBar: AppBar(title: const Text('Reproductor')), body: Center(child: Text(_error!)));
+      return Scaffold(appBar: AppBar(title: Text(l10n.player)), body: Center(child: Text(_error!)));
     }
 
     if (!_ready) {
@@ -57,7 +61,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     }
 
     return AppScaffold(
-      title: 'Reproductor',
+      title: l10n.player,
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -74,9 +78,9 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const PremiumSectionHeader(
-                    title: 'Control de reproduccion',
-                    subtitle: 'Audio local offline con just_audio.',
+                  PremiumSectionHeader(
+                    title: l10n.playbackControl,
+                    subtitle: l10n.localAudioOffline,
                   ),
                   StreamBuilder<PlayerState>(
                     stream: _player.playerStateStream,
@@ -94,12 +98,12 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                               FilledButton.icon(
                                 onPressed: () => isPlaying ? _player.pause() : _player.play(),
                                 icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow),
-                                label: Text(isPlaying ? 'Pausar' : 'Reproducir'),
+                                label: Text(isPlaying ? l10n.pause : l10n.play),
                               ),
                               OutlinedButton.icon(
                                 onPressed: _player.stop,
                                 icon: const Icon(Icons.stop),
-                                label: const Text('Detener'),
+                                label: Text(l10n.stop),
                               ),
                             ],
                           ),

@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:audiotags/audiotags.dart';
 import 'package:flutter/material.dart';
 
 import '../../features/library/domain/entities/song.dart';
 
-class SongArtwork extends StatelessWidget {
+class SongArtwork extends StatefulWidget {
   const SongArtwork({
     super.key,
     required this.song,
@@ -17,18 +19,95 @@ class SongArtwork extends StatelessWidget {
   final double borderRadius;
 
   @override
-  Widget build(BuildContext context) {
-    final artworkPath = _resolveArtworkPath(song.filePath);
-    final radius = BorderRadius.circular(borderRadius);
+  State<SongArtwork> createState() => _SongArtworkState();
+}
 
-    if (artworkPath != null) {
+class _SongArtworkState extends State<SongArtwork> {
+  static final Map<String, Uint8List?> _artworkCache = {};
+  Uint8List? _pixels;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadArtwork();
+  }
+
+  @override
+  void didUpdateWidget(covariant SongArtwork oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.song.id != widget.song.id) {
+      _loadArtwork();
+    }
+  }
+
+  Future<void> _loadArtwork() async {
+    final path = widget.song.filePath;
+    if (_artworkCache.containsKey(path)) {
+      if (mounted) {
+        setState(() {
+          _pixels = _artworkCache[path];
+          _loading = false;
+        });
+      }
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+    });
+
+    try {
+      final tag = await AudioTags.read(path);
+      Uint8List? finalBytes;
+
+      if (tag != null && tag.pictures.isNotEmpty) {
+        finalBytes = tag.pictures.first.bytes;
+      } else {
+        // Fallback backward compat check
+        final localPath = _resolveArtworkPath(path);
+        if (localPath != null && File(localPath).existsSync()) {
+          finalBytes = await File(localPath).readAsBytes();
+        }
+      }
+
+      _artworkCache[path] = finalBytes;
+
+      if (mounted) {
+        setState(() {
+          _pixels = finalBytes;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      _artworkCache[path] = null;
+      if (mounted) {
+        setState(() {
+          _pixels = null;
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      // Return a skeleton fallback while loading to avoid layout shifts jumping
+      return _fallback(context);
+    }
+
+    final radius = BorderRadius.circular(widget.borderRadius);
+
+    if (_pixels != null) {
       return ClipRRect(
         borderRadius: radius,
-        child: Image.file(
-          File(artworkPath),
-          width: size,
-          height: size,
+        child: Image.memory(
+          _pixels!,
+          width: widget.size,
+          height: widget.size,
           fit: BoxFit.cover,
+          gaplessPlayback: true,
           errorBuilder: (_, __, ___) => _fallback(context),
         ),
       );
@@ -39,10 +118,10 @@ class SongArtwork extends StatelessWidget {
 
   Widget _fallback(BuildContext context) {
     return Container(
-      width: size,
-      height: size,
+      width: widget.size,
+      height: widget.size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(borderRadius),
+        borderRadius: BorderRadius.circular(widget.borderRadius),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -52,6 +131,7 @@ class SongArtwork extends StatelessWidget {
       child: Icon(
         Icons.album,
         color: Theme.of(context).colorScheme.primary,
+        size: widget.size * 0.45,
       ),
     );
   }

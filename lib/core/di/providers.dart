@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/fidelity_analysis/domain/fidelity_analyzer_service.dart';
 import '../../features/import_audio/services/audio_import_service.dart';
+import '../../features/import_audio/services/dsf_converter_service.dart';
 import '../../features/library/data/datasources/song_local_datasource.dart';
 import '../../features/library/data/repositories/song_repository_impl.dart';
 import '../../features/library/domain/repositories/song_repository.dart';
@@ -19,6 +20,12 @@ final audioImportServiceProvider = Provider<AudioImportService>(
 final fidelityAnalyzerServiceProvider = Provider<FidelityAnalyzerService>(
   (ref) => FidelityAnalyzerService(),
 );
+
+final dsfConverterServiceProvider = Provider<DsfConverterService>(
+  (ref) => DsfConverterService(),
+);
+
+final dsfTempWavProvider = StateProvider.family<String?, String>((ref, songId) => null);
 
 final spectrogramServiceProvider = Provider<SpectrogramService>((ref) => SpectrogramService());
 

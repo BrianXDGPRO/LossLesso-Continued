@@ -7,44 +7,95 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../core/di/providers.dart';
 import '../../../../core/ui/app_scaffold.dart';
 import '../../../../shared/widgets/premium_section_header.dart';
+import '../../../../shared/widgets/spectrogram_zoom_dialog.dart';
 import '../../domain/entities/song.dart';
 import '../../domain/entities/spectrogram_cache.dart';
 import '../providers/library_controller.dart';
+import 'package:losslesso/l10n/app_localizations.dart';
 
-class SongDetailPage extends ConsumerWidget {
+class SongDetailPage extends ConsumerStatefulWidget {
   const SongDetailPage({super.key, required this.songId});
 
   final String songId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SongDetailPage> createState() => _SongDetailPageState();
+}
+
+class _SongDetailPageState extends ConsumerState<SongDetailPage> {
+  bool _isConvertingDsf = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_processDsfIfNecessary);
+  }
+
+  @override
+  void dispose() {
+    final tempWavPath = ref.read(dsfTempWavProvider(widget.songId));
+    if (tempWavPath != null) {
+      final f = File(tempWavPath);
+      if (f.existsSync()) {
+        try {
+          f.deleteSync();
+        } catch (_) {}
+      }
+    }
+    super.dispose();
+  }
+
+  Future<void> _processDsfIfNecessary() async {
+    final state = ref.read(libraryControllerProvider);
+    Song? song;
+    for (final item in state.songs) {
+      if (item.id == widget.songId) {
+        song = item;
+        break;
+      }
+    }
+    
+    if (song != null && song.format.toLowerCase() == 'dsf') {
+      final existingWav = ref.read(dsfTempWavProvider(widget.songId));
+      if (existingWav == null || !File(existingWav).existsSync()) {
+        setState(() => _isConvertingDsf = true);
+        final tempWavPath = await ref.read(dsfConverterServiceProvider).convertDsfToTempWav(song.filePath);
+        if (mounted) {
+          if (tempWavPath != null) {
+            ref.read(dsfTempWavProvider(widget.songId).notifier).state = tempWavPath;
+          }
+          setState(() => _isConvertingDsf = false);
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(libraryControllerProvider);
     final controller = ref.read(libraryControllerProvider.notifier);
+    final l10n = AppLocalizations.of(context)!;
 
     Song? song;
     for (final item in state.songs) {
-      if (item.id == songId) {
+      if (item.id == widget.songId) {
         song = item;
         break;
       }
     }
 
     if (song == null) {
-      return const Scaffold(body: Center(child: Text('Cancion no encontrada')));
+      return Scaffold(body: Center(child: Text(l10n.songNotFound)));
     }
 
     final currentSong = song;
     final analysis = state.latestBySongId[currentSong.id];
 
     return AppScaffold(
-      title: 'Detalle de cancion',
+      title: l10n.audioDetail,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0B0F14), Color(0xFF101A24)],
-          ),
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
         ),
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -54,12 +105,12 @@ class SongDetailPage extends ConsumerWidget {
               spacing: 12,
               runSpacing: 12,
               children: [
-                _StatChip(label: 'Formato', value: currentSong.format.toUpperCase()),
-                _StatChip(label: 'Tamaño', value: '${(currentSong.fileSize / (1024 * 1024)).toStringAsFixed(2)} MB'),
+                _StatChip(label: l10n.formatLabel, value: currentSong.format.toUpperCase()),
+                _StatChip(label: l10n.size, value: '${(currentSong.fileSize / (1024 * 1024)).toStringAsFixed(2)} MB'),
                 _StatChip(label: 'Sample rate', value: '${currentSong.sampleRate ?? '-'} Hz'),
-                _StatChip(label: 'Bitrate', value: '${currentSong.bitrate ?? '-'} bps'),
-                _StatChip(label: 'Canales', value: '${currentSong.channels ?? '-'}'),
-                _StatChip(label: 'Bit depth', value: '${currentSong.bitDepth ?? '-'} bits'),
+                _StatChip(label: 'Bitrate', value: '${currentSong.bitrate ?? '-'} kbps'),
+                _StatChip(label: l10n.channelsLabel, value: '${currentSong.channels ?? '-'}'),
+                _StatChip(label: 'Bit depth', value: '${currentSong.bitDepth ?? '-'} bit'),
               ],
             ),
             const SizedBox(height: 14),
@@ -69,9 +120,9 @@ class SongDetailPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Ruta local', style: TextStyle(fontWeight: FontWeight.w800)),
+                    Text(l10n.localPath, style: const TextStyle(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 8),
-                    Text(currentSong.filePath, style: const TextStyle(color: Colors.white70)),
+                    Text(currentSong.filePath, style: Theme.of(context).textTheme.bodyMedium),
                   ],
                 ),
               ),
@@ -87,8 +138,8 @@ class SongDetailPage extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(
-                        'No hay PNG de espectrograma guardado todavia. Abre la vista de espectrograma para generarlo automaticamente.',
-                        style: const TextStyle(color: Colors.white70),
+                        l10n.noPngSavedYet,
+                        style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ),
                   );
@@ -101,7 +152,7 @@ class SongDetailPage extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('PNG de espectrograma', style: TextStyle(fontWeight: FontWeight.w800)),
+                        Text(l10n.spectrogramPng, style: const TextStyle(fontWeight: FontWeight.w800)),
                         const SizedBox(height: 10),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(10),
@@ -110,14 +161,14 @@ class SongDetailPage extends ConsumerWidget {
                             height: 140,
                             width: double.infinity,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const SizedBox(
+                            errorBuilder: (_, __, ___) => SizedBox(
                               height: 140,
-                              child: Center(child: Text('No se pudo cargar el PNG guardado.')),
+                              child: Center(child: Text(l10n.couldNotLoadPng)),
                             ),
                           ),
                         ),
                         const SizedBox(height: 10),
-                        Text(pngPath, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                        Text(pngPath, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 11)),
                         const SizedBox(height: 10),
                         Wrap(
                           spacing: 8,
@@ -125,19 +176,15 @@ class SongDetailPage extends ConsumerWidget {
                           children: [
                             OutlinedButton.icon(
                               onPressed: () {
-                                showDialog<void>(
-                                  context: context,
-                                  builder: (_) => Dialog(
-                                    child: InteractiveViewer(
-                                      minScale: 1,
-                                      maxScale: 5,
-                                      child: Image.file(File(pngPath), fit: BoxFit.contain),
-                                    ),
-                                  ),
+                                SpectrogramZoomDialog.show(
+                                  context,
+                                  title: l10n.savedPng,
+                                  streamLabel: '',
+                                  child: Image.file(File(pngPath), fit: BoxFit.contain),
                                 );
                               },
                               icon: const Icon(Icons.visibility),
-                              label: const Text('Consultar'),
+                              label: Text(l10n.view),
                             ),
                             OutlinedButton.icon(
                               onPressed: () async {
@@ -150,17 +197,17 @@ class SongDetailPage extends ConsumerWidget {
                                       );
                                   if (!context.mounted) return;
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('PNG guardado en dispositivo: $exportedPath')),
+                                    SnackBar(content: Text('${l10n.pngSavedToDevice}: $exportedPath')),
                                   );
                                 } catch (e) {
                                   if (!context.mounted) return;
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('No se pudo exportar el PNG: $e')),
+                                    SnackBar(content: Text('${l10n.couldNotExportPng}: $e')),
                                   );
                                 }
                               },
                               icon: const Icon(Icons.download),
-                              label: const Text('Descargar'),
+                              label: Text(l10n.download),
                             ),
                             OutlinedButton.icon(
                               onPressed: () async {
@@ -170,7 +217,7 @@ class SongDetailPage extends ConsumerWidget {
                                 );
                               },
                               icon: const Icon(Icons.share),
-                              label: const Text('Compartir'),
+                              label: Text(l10n.share),
                             ),
                           ],
                         ),
@@ -188,10 +235,10 @@ class SongDetailPage extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Ultimo analisis', style: TextStyle(fontWeight: FontWeight.w800)),
+                      Text(l10n.latestAnalysis, style: const TextStyle(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 8),
-                      Text('Score: ${analysis.fidelityScore.toStringAsFixed(1)} / 100'),
-                      Text('Clasificacion: ${analysis.fidelityLabel.name}'),
+                      Text('${l10n.score}: ${analysis.fidelityScore.toStringAsFixed(1)} / 100'),
+                      Text('${l10n.classificationLabel}: ${analysis.fidelityLabel.name}'),
                     ],
                   ),
                 ),
@@ -202,33 +249,24 @@ class SongDetailPage extends ConsumerWidget {
               runSpacing: 10,
               children: [
                 FilledButton.icon(
-                  onPressed: () => context.push('/player/${currentSong.id}'),
+                  onPressed: _isConvertingDsf ? null : () => context.push('/player/${currentSong.id}'),
                   icon: const Icon(Icons.play_arrow),
-                  label: const Text('Reproducir'),
+                  label: Text(l10n.play),
                 ),
                 FilledButton.icon(
-                  onPressed: () => context.push('/spectrogram/${currentSong.id}'),
-                  icon: const Icon(Icons.bar_chart),
-                  label: const Text('Espectrograma'),
+                  onPressed: _isConvertingDsf ? null : () => context.push('/spectrogram/${currentSong.id}'),
+                  icon: _isConvertingDsf ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.bar_chart),
+                  label: Text(_isConvertingDsf ? l10n.mappingPcm : l10n.spectrogram),
                 ),
                 FilledButton.icon(
-                  onPressed: () async {
+                  onPressed: _isConvertingDsf ? null : () async {
                     final result = await controller.analyzeSong(currentSong);
                     if (result != null && context.mounted) {
                       context.push('/analysis/${currentSong.id}');
                     }
                   },
-                  icon: const Icon(Icons.analytics),
-                  label: const Text('Analizar'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final exists = await ref.read(localFileServiceProvider).exists(currentSong.filePath);
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(exists ? 'Archivo local disponible' : 'Archivo local no encontrado')));
-                  },
-                  icon: const Icon(Icons.verified),
-                  label: const Text('Validar archivo'),
+                  icon: _isConvertingDsf ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.analytics),
+                  label: Text(_isConvertingDsf ? l10n.converting : l10n.analyze),
                 ),
               ],
             ),
@@ -253,12 +291,12 @@ class _StatChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
+        border: Border.all(color: Theme.of(context).dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+          Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12)),
           const SizedBox(height: 4),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
         ],

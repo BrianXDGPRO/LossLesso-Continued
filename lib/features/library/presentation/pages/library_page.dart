@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:losslesso/l10n/app_localizations.dart';
 import '../../../../core/ui/app_scaffold.dart';
 import '../../../../shared/widgets/audio_card.dart';
 import '../../../../shared/widgets/premium_section_header.dart';
@@ -13,34 +14,31 @@ class LibraryPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(libraryControllerProvider);
     final controller = ref.read(libraryControllerProvider.notifier);
+    final l10n = AppLocalizations.of(context)!;
 
     return AppScaffold(
-      title: 'Biblioteca',
+      title: l10n.library,
       bottomNavIndex: 1,
       fab: FloatingActionButton.extended(
         onPressed: () => context.push('/import'),
         icon: const Icon(Icons.add),
-        label: const Text('Importar'),
+        label: Text(l10n.importString),
       ),
       actions: [
         IconButton(onPressed: controller.load, icon: const Icon(Icons.refresh)),
       ],
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0B0F14), Color(0xFF101820)],
-          ),
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const PremiumSectionHeader(
-                title: 'Canciones guardadas',
-                subtitle: 'Todo el contenido permanece disponible sin conexion.',
+              PremiumSectionHeader(
+                title: l10n.importedFiles,
+                subtitle: l10n.allContentAvailableOffline,
               ),
               if (state.error != null) ...[
                 const SizedBox(height: 8),
@@ -79,6 +77,7 @@ class _EmptyLibrary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Center(
       child: Card(
         child: Padding(
@@ -88,9 +87,9 @@ class _EmptyLibrary extends StatelessWidget {
             children: [
               Icon(Icons.library_music_outlined, size: 56, color: Theme.of(context).colorScheme.primary),
               const SizedBox(height: 12),
-              const Text('Aun no hay canciones importadas', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(l10n.notSongsYet, style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              const Text('Importa un archivo de audio para comenzar a analizarlo.'),
+              Text(l10n.importAudioToStartAnalysis),
             ],
           ),
         ),

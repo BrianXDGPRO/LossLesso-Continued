@@ -10,6 +10,7 @@ LOSSLESSO es una app Flutter para analisis de audio offline enfocada en fidelida
 - Historial local de analisis y canciones escaneadas en el inicio.
 - Reproduccion offline y comparticion de resultados.
 - Soporte para formatos comunes y lectura extendida de archivos hi-res segun metadata disponible.
+- Internacionalización (i18n) con soporte para idioma nativo (Español) e Inglés como fallback automático guiado por el OS.
 
 ## Capturas
 
@@ -58,6 +59,7 @@ build/app/outputs/flutter-apk/app-release.apk
 - Navegacion con `go_router`.
 - Estado con `flutter_riverpod`.
 - Reproduccion con `just_audio`.
+- Internacionalización nativa con `flutter_localizations` vía diccionarios de texto (`.arb`).
 
 ## Estado del proyecto
 

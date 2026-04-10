@@ -54,7 +54,7 @@ class AudioCard extends StatelessWidget {
                       '${song.format.toUpperCase()} • $bitrateKbps kbps',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 12),
                     ),
                   ],
                 ),

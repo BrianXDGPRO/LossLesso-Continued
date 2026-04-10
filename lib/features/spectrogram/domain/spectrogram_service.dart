@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -40,52 +41,48 @@ class SpectrogramService {
   static const MethodChannel _decoderChannel = MethodChannel('losslesso/decoder');
 
   Future<SpectrogramResult> generateMatrix(String filePath, {int? preferredSampleRate}) async {
-    final bytes = await File(filePath).readAsBytes();
-    if (_looksLikeWav(bytes)) {
-      final wav = _decodeWav(bytes);
-      if (wav != null) {
-        final matrices = <List<List<double>>>[];
-        for (final channelSamples in wav.channels) {
-          matrices.add(await _buildFrequencyMatrixAsync(channelSamples, wav.sampleRate));
-        }
-        final maxFrequencyHz = wav.sampleRate > 48000 ? wav.sampleRate : wav.sampleRate ~/ 2;
-        final cutoff = _estimateCutoffHz(matrices.first, maxFrequencyHz);
-        final diagnosis = _autoDiagnose(matrices.first, maxFrequencyHz, true, cutoff);
-        return SpectrogramResult(
-          channelMatrices: matrices,
-          isRealFrequency: true,
-          description: 'Espectrograma real de frecuencia calculado desde PCM WAV con canales separados.',
-          sampleRate: wav.sampleRate,
-          maxFrequencyHz: maxFrequencyHz,
-          feedback: _buildFeedback(maxFrequencyHz: maxFrequencyHz, diagnosis: diagnosis, cutoff: cutoff, isReal: true),
-          estimatedCutoffHz: cutoff,
-          autoVerdict: diagnosis.verdict,
-          confidence: diagnosis.confidence,
-          shortSummary: diagnosis.summary,
-          realEvidence: diagnosis.realEvidence,
-          fakeEvidence: diagnosis.fakeEvidence,
-        );
+    final header = _parseWavHeader(filePath);
+    if (header != null) {
+      final matrices = <List<List<double>>>[];
+      for (int channel = 0; channel < header.channels; channel++) {
+        matrices.add(await _buildFrequencyMatrixStreamingAsync(filePath, header, channel));
       }
+      final maxFrequencyHz = header.sampleRate > 48000 ? header.sampleRate : header.sampleRate ~/ 2;
+      final cutoff = _estimateCutoffHz(matrices.first, maxFrequencyHz);
+      final diagnosis = _autoDiagnose(matrices.first, maxFrequencyHz, true, cutoff);
+      return SpectrogramResult(
+        channelMatrices: matrices,
+        isRealFrequency: true,
+        description: 'Espectrograma real de frecuencia calculado desde PCM WAV con canales separados.',
+        sampleRate: header.sampleRate,
+        maxFrequencyHz: maxFrequencyHz,
+        feedback: _buildFeedback(maxFrequencyHz: maxFrequencyHz, diagnosis: diagnosis, cutoff: cutoff, isReal: true),
+        estimatedCutoffHz: cutoff,
+        autoVerdict: diagnosis.verdict,
+        confidence: diagnosis.confidence,
+        shortSummary: diagnosis.summary,
+        realEvidence: diagnosis.realEvidence,
+        fakeEvidence: diagnosis.fakeEvidence,
+      );
     }
 
     final decodedWavPath = await _decodeToTemporaryWav(filePath);
     if (decodedWavPath != null) {
       try {
-        final decodedBytes = await File(decodedWavPath).readAsBytes();
-        final wav = _decodeWav(decodedBytes);
-        if (wav != null) {
+        final decodedHeader = _parseWavHeader(decodedWavPath);
+        if (decodedHeader != null) {
           final matrices = <List<List<double>>>[];
-          for (final channelSamples in wav.channels) {
-            matrices.add(await _buildFrequencyMatrixAsync(channelSamples, wav.sampleRate));
+          for (int channel = 0; channel < decodedHeader.channels; channel++) {
+            matrices.add(await _buildFrequencyMatrixStreamingAsync(decodedWavPath, decodedHeader, channel));
           }
-          final maxFrequencyHz = wav.sampleRate > 48000 ? wav.sampleRate : wav.sampleRate ~/ 2;
+          final maxFrequencyHz = decodedHeader.sampleRate > 48000 ? decodedHeader.sampleRate : decodedHeader.sampleRate ~/ 2;
           final cutoff = _estimateCutoffHz(matrices.first, maxFrequencyHz);
           final diagnosis = _autoDiagnose(matrices.first, maxFrequencyHz, true, cutoff);
           return SpectrogramResult(
             channelMatrices: matrices,
             isRealFrequency: true,
             description: 'Espectrograma calculado desde PCM decodificado (FFmpeg) con canales separados.',
-            sampleRate: wav.sampleRate,
+            sampleRate: decodedHeader.sampleRate,
             maxFrequencyHz: maxFrequencyHz,
             feedback: _buildFeedback(maxFrequencyHz: maxFrequencyHz, diagnosis: diagnosis, cutoff: cutoff, isReal: true),
             estimatedCutoffHz: cutoff,
@@ -103,7 +100,7 @@ class SpectrogramService {
       }
     }
 
-    final fallback = _buildFallbackMatrix(bytes);
+    final fallback = _buildFallbackMatrixFromFile(filePath);
     final inferredSampleRate = (preferredSampleRate != null && preferredSampleRate > 0) ? preferredSampleRate : 44100;
     final maxFrequencyHz = inferredSampleRate > 48000 ? inferredSampleRate : inferredSampleRate ~/ 2;
     final cutoff = _estimateCutoffHz(fallback, maxFrequencyHz);
@@ -124,101 +121,109 @@ class SpectrogramService {
     );
   }
 
-  bool _looksLikeWav(Uint8List bytes) {
-    if (bytes.length < 12) return false;
-    return String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' && String.fromCharCodes(bytes.sublist(8, 12)) == 'WAVE';
-  }
-
-  _WavData? _decodeWav(Uint8List bytes) {
-    int offset = 12;
-    int? audioFormat;
-    int? channels;
-    int? sampleRate;
-    int? bitsPerSample;
-    int dataOffset = -1;
-    int dataSize = 0;
-
-    while (offset + 8 <= bytes.length) {
-      final chunkId = String.fromCharCodes(bytes.sublist(offset, offset + 4));
-      final chunkSize = _readUint32(bytes, offset + 4);
-      final chunkDataOffset = offset + 8;
-      if (chunkId == 'fmt ') {
-        audioFormat = _readUint16(bytes, chunkDataOffset);
-        channels = _readUint16(bytes, chunkDataOffset + 2);
-        sampleRate = _readUint32(bytes, chunkDataOffset + 4);
-        bitsPerSample = _readUint16(bytes, chunkDataOffset + 14);
-      } else if (chunkId == 'data') {
-        dataOffset = chunkDataOffset;
-        dataSize = min(chunkSize, bytes.length - chunkDataOffset);
-        break;
+  _WavHeader? _parseWavHeader(String filePath) {
+    if (!File(filePath).existsSync()) return null;
+    final raf = File(filePath).openSync(mode: FileMode.read);
+    try {
+      final fileLength = raf.lengthSync();
+      if (fileLength < 12) return null;
+      
+      final riff = raf.readSync(12);
+      if (String.fromCharCodes(riff.sublist(0, 4)) != 'RIFF' || String.fromCharCodes(riff.sublist(8, 12)) != 'WAVE') {
+        return null;
       }
-      offset = chunkDataOffset + chunkSize + (chunkSize.isOdd ? 1 : 0);
-    }
 
-    if (audioFormat != 1 || channels == null || sampleRate == null || bitsPerSample == null || dataOffset < 0) {
+      int offset = 12;
+      int? audioFormat;
+      int? channels;
+      int? sampleRate;
+      int? bitsPerSample;
+      int dataOffset = -1;
+      int dataSize = 0;
+
+      while (offset + 8 <= fileLength) {
+        raf.setPositionSync(offset);
+        final chunkHeader = raf.readSync(8);
+        if (chunkHeader.length < 8) break;
+
+        final chunkId = String.fromCharCodes(chunkHeader.sublist(0, 4));
+        final chunkSize = _readUint32(chunkHeader, 4);
+
+        if (chunkId == 'fmt ') {
+          final fmtData = raf.readSync(16);
+          audioFormat = _readUint16(fmtData, 0);
+          channels = _readUint16(fmtData, 2);
+          sampleRate = _readUint32(fmtData, 4);
+          bitsPerSample = _readUint16(fmtData, 14);
+        } else if (chunkId == 'data') {
+          dataOffset = offset + 8;
+          dataSize = min(chunkSize, fileLength - dataOffset);
+          break;
+        }
+
+        offset += 8 + chunkSize + (chunkSize.isOdd ? 1 : 0);
+      }
+
+      if (audioFormat != 1 || channels == null || sampleRate == null || bitsPerSample == null || dataOffset < 0) {
+        return null;
+      }
+
+      return _WavHeader(
+        dataOffset: dataOffset,
+        dataSize: dataSize,
+        channels: channels,
+        bitsPerSample: bitsPerSample,
+        sampleRate: sampleRate,
+      );
+    } catch (_) {
       return null;
+    } finally {
+      raf.closeSync();
     }
-
-    final channelSamples = _decodePcmSamples(bytes, dataOffset, dataSize, channels, bitsPerSample);
-    if (channelSamples.isEmpty) return null;
-
-    return _WavData(channels: channelSamples, sampleRate: sampleRate);
   }
 
-  List<List<double>> _decodePcmSamples(Uint8List bytes, int offset, int size, int channels, int bitsPerSample) {
-    final samplesByChannel = List.generate(channels, (_) => <double>[]);
-    final end = offset + size;
-
-    if (bitsPerSample == 16) {
-      for (int i = offset; i + (2 * channels) - 1 < end; i += 2 * channels) {
-        for (int channel = 0; channel < channels; channel++) {
-          final sampleOffset = i + channel * 2;
-          final sample = _readInt16(bytes, sampleOffset) / 32768.0;
-          samplesByChannel[channel].add(sample.clamp(-1.0, 1.0));
-        }
-      }
-    } else if (bitsPerSample == 24) {
-      for (int i = offset; i + (3 * channels) - 1 < end; i += 3 * channels) {
-        for (int channel = 0; channel < channels; channel++) {
-          final sampleOffset = i + channel * 3;
-          final sample = _readInt24(bytes, sampleOffset) / 8388608.0;
-          samplesByChannel[channel].add(sample.clamp(-1.0, 1.0));
-        }
-      }
-    } else if (bitsPerSample == 32) {
-      for (int i = offset; i + (4 * channels) - 1 < end; i += 4 * channels) {
-        for (int channel = 0; channel < channels; channel++) {
-          final sampleOffset = i + channel * 4;
-          final sample = _readInt32(bytes, sampleOffset) / 2147483648.0;
-          samplesByChannel[channel].add(sample.clamp(-1.0, 1.0));
-        }
-      }
-    }
-
-    return samplesByChannel.where((samples) => samples.isNotEmpty).toList();
-  }
-
-  Future<List<List<double>>> _buildFrequencyMatrixAsync(List<double> samples, int sampleRate) async {
+  Future<List<List<double>>> _buildFrequencyMatrixStreamingAsync(String filePath, _WavHeader header, int targetChannel) async {
     return compute(
-      _buildFrequencyMatrixInIsolate,
-      <String, dynamic>{'samples': samples, 'sampleRate': sampleRate},
+      _buildFrequencyMatrixStreamingInIsolate,
+      <String, dynamic>{
+        'filePath': filePath,
+        'dataOffset': header.dataOffset,
+        'dataSize': header.dataSize,
+        'channels': header.channels,
+        'bitsPerSample': header.bitsPerSample,
+        'sampleRate': header.sampleRate,
+        'targetChannel': targetChannel,
+      },
     );
   }
 
-  List<List<double>> _buildFallbackMatrix(Uint8List bytes) {
+  List<List<double>> _buildFallbackMatrixFromFile(String filePath) {
+    if (!File(filePath).existsSync()) {
+      return List.generate(96, (_) => List.filled(128, 0.0));
+    }
+    
+    final raf = File(filePath).openSync(mode: FileMode.read);
     const width = 128;
     const height = 96;
+    final fileLength = raf.lengthSync();
     final matrix = List.generate(height, (_) => List.filled(width, 0.0));
-
-    for (int x = 0; x < width; x++) {
-      final offset = ((bytes.length / width) * x).floor();
-      for (int y = 0; y < height; y++) {
-        final idx = min(bytes.length - 1, offset + y * 7);
-        final value = bytes[idx] / 255.0;
-        matrix[height - y - 1][x] = pow(value, 1.7).toDouble();
+    try {
+      if (fileLength == 0) return matrix;
+      for (int x = 0; x < width; x++) {
+        final offset = ((fileLength / width) * x).floor();
+        for (int y = 0; y < height; y++) {
+          final idx = min(fileLength - 1, offset + y * 7);
+          raf.setPositionSync(idx);
+          final valBytes = raf.readSync(1);
+          if (valBytes.isNotEmpty) {
+            final value = valBytes[0] / 255.0;
+            matrix[height - y - 1][x] = pow(value, 1.7).toDouble();
+          }
+        }
       }
+    } finally {
+      raf.closeSync();
     }
-
     return _normalizeMatrix(matrix);
   }
 
@@ -255,7 +260,7 @@ class SpectrogramService {
       case AuthenticityVerdict.real:
         return 'Probable real/hi-res: extensión espectral hasta $cutoffText y continuidad de energía en altas frecuencias.';
       case AuthenticityVerdict.inconclusive:
-        return 'Resultado intermedio: extensión estimada hasta $cutoffText. Conviene validar con más material de referencia.';
+        return 'Resultado intermedio: extensión estimada hasta $cutoffText. La interpretación del resultado depende del usuario.';
     }
   }
 
@@ -313,7 +318,7 @@ class SpectrogramService {
     return _Diagnosis(
       verdict: AuthenticityVerdict.inconclusive,
       confidence: (0.52 + (upperBandEnergy * 0.2)).clamp(0.5, 0.7).toDouble(),
-      summary: 'No se observa un patrón concluyente; la autenticidad requiere comparación con otras ediciones.',
+      summary: 'No se observa un patrón concluyente; la conclusión depende del usuario.',
       realEvidence: <String>[
         'Hay energia suficiente para sugerir una fuente util, pero no se confirma hi-res de forma fuerte.',
         'La continuidad tonal no muestra cortes dramaticos en la banda audible.'
@@ -373,21 +378,6 @@ class SpectrogramService {
   int _readUint16(Uint8List bytes, int offset) => bytes[offset] | (bytes[offset + 1] << 8);
   int _readUint32(Uint8List bytes, int offset) => bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24);
 
-  int _readInt16(Uint8List bytes, int offset) {
-    final value = _readUint16(bytes, offset);
-    return value >= 0x8000 ? value - 0x10000 : value;
-  }
-
-  int _readInt24(Uint8List bytes, int offset) {
-    final value = bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
-    return value & 0x800000 != 0 ? value - 0x1000000 : value;
-  }
-
-  int _readInt32(Uint8List bytes, int offset) {
-    final value = _readUint32(bytes, offset);
-    return value & 0x80000000 != 0 ? value - 0x100000000 : value;
-  }
-
   Future<String?> _decodeToTemporaryWav(String inputPath) async {
     if (!Platform.isAndroid) return null;
     try {
@@ -402,10 +392,19 @@ class SpectrogramService {
   }
 }
 
-class _WavData {
-  const _WavData({required this.channels, required this.sampleRate});
+class _WavHeader {
+  const _WavHeader({
+    required this.dataOffset,
+    required this.dataSize,
+    required this.channels,
+    required this.bitsPerSample,
+    required this.sampleRate,
+  });
 
-  final List<List<double>> channels;
+  final int dataOffset;
+  final int dataSize;
+  final int channels;
+  final int bitsPerSample;
   final int sampleRate;
 }
 
@@ -425,9 +424,22 @@ class _Diagnosis {
   final List<String> fakeEvidence;
 }
 
-List<List<double>> _buildFrequencyMatrixInIsolate(Map<String, dynamic> payload) {
-  final samples = (payload['samples'] as List).cast<double>();
+List<List<double>> _buildFrequencyMatrixStreamingInIsolate(Map<String, dynamic> payload) {
+  final filePath = payload['filePath'] as String;
+  final dataOffset = payload['dataOffset'] as int;
+  final dataSize = payload['dataSize'] as int;
+  final channels = payload['channels'] as int;
+  final bitsPerSample = payload['bitsPerSample'] as int;
   final sampleRate = payload['sampleRate'] as int;
+  final targetChannel = payload['targetChannel'] as int;
+
+  final bytesPerSample = bitsPerSample ~/ 8;
+  if (bytesPerSample == 0) return List.generate(128, (_) => List.filled(220, 0.0));
+
+  final frameSize = channels * bytesPerSample;
+  if (frameSize == 0) return List.generate(128, (_) => List.filled(220, 0.0));
+
+  final totalFrames = dataSize ~/ frameSize;
 
   const timeColumns = 220;
   const windowSize = 512;
@@ -436,9 +448,9 @@ List<List<double>> _buildFrequencyMatrixInIsolate(Map<String, dynamic> payload) 
   const lowerRangeDb = -120.0;
 
   final matrix = List.generate(freqRows, (_) => List.filled(timeColumns, 0.0));
-  final trimmed = samples.length > sampleRate * 90 ? samples.sublist(0, sampleRate * 90) : samples;
-  final safeSamples = trimmed.length < windowSize ? [...trimmed, ...List.filled(windowSize - trimmed.length, 0.0)] : trimmed;
-  final hop = max(1, (safeSamples.length / timeColumns).floor());
+  
+  final safeFrames = totalFrames > sampleRate * 90 ? sampleRate * 90 : totalFrames; 
+  final hop = max(1, safeFrames ~/ timeColumns);
   final maxBin = windowSize ~/ 2;
 
   final rowToBin = List<int>.generate(
@@ -453,44 +465,73 @@ List<List<double>> _buildFrequencyMatrixInIsolate(Map<String, dynamic> payload) 
   for (int bin = 0; bin <= uniqueBins.last; bin++) {
     final binAngle = 2 * pi * bin / windowSize;
     for (int i = 0; i < windowSize; i++) {
-      final angle = binAngle * i;
-      cosTable[bin][i] = cos(angle);
-      sinTable[bin][i] = sin(angle);
+        final angle = binAngle * i;
+        cosTable[bin][i] = cos(angle);
+        sinTable[bin][i] = sin(angle);
     }
   }
 
-  for (int column = 0; column < timeColumns; column++) {
-    final center = min(safeSamples.length - 1, column * hop + windowSize ~/ 2);
-    final start = max(0, center - windowSize ~/ 2);
-    final window = List<double>.filled(windowSize, 0.0);
+  final randomAccessFile = File(filePath).openSync(mode: FileMode.read);
+  
+  try {
+    for (int column = 0; column < timeColumns; column++) {
+      final center = min(safeFrames - 1, column * hop + windowSize ~/ 2);
+      final start = max(0, center - windowSize ~/ 2);
+      final windowLength = min(windowSize, safeFrames - start);
+      
+      final startByteOffset = dataOffset + start * frameSize;
+      
+      randomAccessFile.setPositionSync(startByteOffset);
+      final chunkBytes = randomAccessFile.readSync(windowLength * frameSize);
+      
+      final window = List<double>.filled(windowSize, 0.0);
+      
+      for (int i = 0; i < windowLength; i++) {
+        final sampleOffset = i * frameSize + targetChannel * bytesPerSample;
+        if (sampleOffset + bytesPerSample <= chunkBytes.length) {
+          double sampleVal = 0.0;
+          if (bitsPerSample == 16) {
+             int val = chunkBytes[sampleOffset] | (chunkBytes[sampleOffset + 1] << 8);
+             if (val >= 0x8000) val -= 0x10000;
+             sampleVal = val / 32768.0;
+          } else if (bitsPerSample == 24) {
+             int val = chunkBytes[sampleOffset] | (chunkBytes[sampleOffset + 1] << 8) | (chunkBytes[sampleOffset + 2] << 16);
+             if ((val & 0x800000) != 0) val -= 0x1000000;
+             sampleVal = val / 8388608.0;
+          } else if (bitsPerSample == 32) {
+             int val = chunkBytes[sampleOffset] | (chunkBytes[sampleOffset + 1] << 8) | (chunkBytes[sampleOffset + 2] << 16) | (chunkBytes[sampleOffset + 3] << 24);
+             if ((val & 0x80000000) != 0) val -= 0x100000000;
+             sampleVal = val / 2147483648.0;
+          }
+          
+          final windowFactor = 0.54 - 0.46 * cos((2 * pi * i) / (windowSize - 1));
+          window[i] = sampleVal.clamp(-1.0, 1.0) * windowFactor;
+        }
+      }
+      
+      final n2 = windowSize * windowSize;
+      final dftDbByBin = <int, double>{};
+      for (final bin in uniqueBins) {
+        var real = 0.0;
+        var imag = 0.0;
+        for (int i = 0; i < windowSize; i++) {
+          real += window[i] * cosTable[bin][i];
+          imag -= window[i] * sinTable[bin][i];
+        }
+        final power = ((real * real) + (imag * imag)) / n2;
+        dftDbByBin[bin] = 10.0 * log(max(1e-14, power)) / ln10;
+      }
 
-    for (int i = 0; i < windowSize; i++) {
-      final sampleIndex = start + i;
-      if (sampleIndex < safeSamples.length) {
-        final windowFactor = 0.54 - 0.46 * cos((2 * pi * i) / (windowSize - 1));
-        window[i] = safeSamples[sampleIndex] * windowFactor;
+      for (int row = 0; row < freqRows; row++) {
+        final bin = rowToBin[row];
+        final value = (dftDbByBin[bin] ?? lowerRangeDb).clamp(lowerRangeDb, upperRangeDb);
+        matrix[freqRows - row - 1][column] = (value - lowerRangeDb) / (upperRangeDb - lowerRangeDb);
       }
     }
-
-    final n2 = windowSize * windowSize;
-    final dftDbByBin = <int, double>{};
-    for (final bin in uniqueBins) {
-      var real = 0.0;
-      var imag = 0.0;
-      for (int i = 0; i < windowSize; i++) {
-        real += window[i] * cosTable[bin][i];
-        imag -= window[i] * sinTable[bin][i];
-      }
-      final power = ((real * real) + (imag * imag)) / n2;
-      dftDbByBin[bin] = 10.0 * log(max(1e-14, power)) / ln10;
-    }
-
-    for (int row = 0; row < freqRows; row++) {
-      final bin = rowToBin[row];
-      final value = (dftDbByBin[bin] ?? lowerRangeDb).clamp(lowerRangeDb, upperRangeDb);
-      matrix[freqRows - row - 1][column] = (value - lowerRangeDb) / (upperRangeDb - lowerRangeDb);
-    }
+  } catch (_) { // Ignore EOF read overflows safely
+  } finally {
+    randomAccessFile.closeSync();
   }
-
+  
   return matrix;
 }

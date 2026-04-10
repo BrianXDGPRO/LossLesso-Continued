@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:losslesso/l10n/app_localizations.dart';
 import '../../../../core/ui/app_scaffold.dart';
 import '../../../../shared/widgets/song_artwork.dart';
 import '../../../../shared/widgets/premium_section_header.dart';
@@ -13,44 +14,41 @@ class HomePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(libraryControllerProvider);
     final latestSongs = state.songs.take(6).toList();
+    final l10n = AppLocalizations.of(context)!;
 
     return AppScaffold(
       title: 'LOSSLESSO',
       showBack: false,
       bottomNavIndex: 0,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF0B0F14), Color(0xFF111824), Color(0xFF0B0F14)],
-          ),
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
         ),
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             const SizedBox(height: 8),
             Text(
-              'Audio intelligence offline',
+              l10n.audioIntelligenceOffline,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 30, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 8),
             Text(
-              'Biblioteca local, analisis de fidelidad, espectrograma y reproduccion en un solo flujo ordenado.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70, height: 1.4),
+              l10n.homeSubtitle,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.4),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 4),
             PremiumSectionHeader(
-              title: 'Canciones escaneadas',
+              title: l10n.scannedAudioFiles,
               subtitle: latestSongs.isEmpty
-                  ? 'Todavia no hay canciones importadas.'
-                  : 'Acceso rapido a los ultimos archivos detectados.',
+                  ? l10n.noSongsImportedYet
+                  : l10n.quickAccessLatestFiles,
             ),
             if (latestSongs.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
-                  padding: EdgeInsets.all(14),
-                  child: Text('Importa audio para empezar a construir tu historial visual.'),
+                  padding: const EdgeInsets.all(14),
+                  child: Text(l10n.importAudioToStart),
                 ),
               )
             else
@@ -70,9 +68,9 @@ class HomePage extends ConsumerWidget {
                 ),
               ),
             const SizedBox(height: 12),
-            const PremiumSectionHeader(
-              title: 'Historial en inicio',
-              subtitle: 'Ultimos analisis sin salir de esta pantalla.',
+            PremiumSectionHeader(
+              title: l10n.historyOnHome,
+              subtitle: l10n.latestAnalysisHome,
             ),
             const _InlineHistoryPreview(),
           ],
@@ -88,6 +86,7 @@ class _InlineHistoryPreview extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(libraryControllerProvider.notifier);
+    final l10n = AppLocalizations.of(context)!;
 
     return FutureBuilder(
       future: controller.loadHistory(),
@@ -102,10 +101,10 @@ class _InlineHistoryPreview extends ConsumerWidget {
         }
         final items = snapshot.data!;
         if (items.isEmpty) {
-          return const Card(
+          return Card(
             child: Padding(
-              padding: EdgeInsets.all(14),
-              child: Text('Sin analisis guardados todavia.'),
+              padding: const EdgeInsets.all(14),
+              child: Text(l10n.noSavedAnalysisYet),
             ),
           );
         }
@@ -121,7 +120,7 @@ class _InlineHistoryPreview extends ConsumerWidget {
                     child: const Icon(Icons.analytics_outlined),
                   ),
                   title: Text(a.fidelityLabel.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('Score ${a.fidelityScore.toStringAsFixed(1)} • ${a.heuristicVersion}'),
+                  subtitle: Text('${l10n.score} ${a.fidelityScore.toStringAsFixed(1)} • ${a.heuristicVersion}'),
                 ),
               ),
             ),
@@ -130,7 +129,7 @@ class _InlineHistoryPreview extends ConsumerWidget {
               child: TextButton.icon(
                 onPressed: () => context.go('/history'),
                 icon: const Icon(Icons.open_in_new),
-                label: const Text('Ver historial completo'),
+                label: Text(l10n.seeFullHistory),
               ),
             ),
           ],
