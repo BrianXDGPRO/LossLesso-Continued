@@ -6,6 +6,7 @@ import android.media.MediaFormat
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.plugins.GeneratedPluginRegistrant
 import android.os.Handler
 import android.os.Looper
 import java.io.File
@@ -22,6 +23,7 @@ class MainActivity : FlutterActivity() {
 
 	override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
 		super.configureFlutterEngine(flutterEngine)
+		GeneratedPluginRegistrant.registerWith(flutterEngine)
 		MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
 			if (call.method == "decodeToWav") {
 				val inputPath = call.argument<String>("inputPath")
