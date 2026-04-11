@@ -37,8 +37,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
         ),
-        child: FutureBuilder(
-          future: Future.microtask(() => controller.loadHistory()), // Load async correctly
+        child: FutureBuilder<List<FidelityAnalysis>>(
+          future: _historyFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
