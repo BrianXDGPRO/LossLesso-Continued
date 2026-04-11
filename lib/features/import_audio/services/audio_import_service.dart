@@ -15,19 +15,37 @@ class AudioImportService {
     final selectedPath = await _localFileService.pickAudioFile();
     if (selectedPath == null) return null;
 
-    final copiedPath = await _localFileService.copyIntoAppLibrary(selectedPath);
-    final file = File(copiedPath);
-    final stats = await file.stat();
+    String copiedPath;
+    try {
+      copiedPath = await _localFileService.copyIntoAppLibrary(selectedPath);
+    } catch (e) {
+      // If copy fails (disk full, permission, etc.) return null gracefully
+      return null;
+    }
 
+    final file = File(copiedPath);
+    if (!await file.exists()) return null;
+
+    final stats = await file.stat();
     final now = DateTime.now();
     final fileName = p.basename(copiedPath);
     final ext = p.extension(copiedPath).replaceAll('.', '').toLowerCase();
-    // Read only the first 4MB to prevent OutOfMemoryError crashes on massive DSF/FLAC files
-    final raf = await file.open(mode: FileMode.read);
-    final bytes = await raf.read(4 * 1024 * 1024);
-    await raf.close();
 
-    final metadata = _parseMetadata(ext, bytes, stats.size);
+    _ParsedMetadata? metadata;
+    try {
+      // DSF header is tiny (~100 bytes). Others need more for chunk scanning.
+      // Never read the whole file.
+      final headerSize = ext == 'dsf' ? 512 : (4 * 1024 * 1024);
+      final raf = await file.open(mode: FileMode.read);
+      final fileLength = await raf.length();
+      final readSize = headerSize < fileLength ? headerSize : fileLength;
+      final bytes = await raf.read(readSize);
+      await raf.close();
+      metadata = _parseMetadata(ext, bytes, stats.size);
+    } catch (_) {
+      // If metadata parsing fails, continue with estimates
+      metadata = null;
+    }
 
     final sampleRate = metadata?.sampleRate ?? _estimateSampleRate(ext);
     final channels = metadata?.channels ?? 2;
@@ -53,9 +71,13 @@ class AudioImportService {
   }
 
   _ParsedMetadata? _parseMetadata(String ext, Uint8List bytes, int fileSize) {
-    if (ext == 'wav') return _parseWavMetadata(bytes);
-    if (ext == 'dsf') return _parseDsfMetadata(bytes, fileSize);
-    if (ext == 'flac') return _parseFlacMetadata(bytes, fileSize);
+    try {
+      if (ext == 'wav') return _parseWavMetadata(bytes);
+      if (ext == 'dsf') return _parseDsfMetadata(bytes, fileSize);
+      if (ext == 'flac') return _parseFlacMetadata(bytes, fileSize);
+    } catch (_) {
+      // Any unexpected parsing error returns null safely
+    }
     return null;
   }
 
@@ -71,25 +93,23 @@ class AudioImportService {
       final length = (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
       final dataOffset = offset + 4;
 
-      if (dataOffset + length > bytes.length) {
-        return null;
-      }
+      if (dataOffset + length > bytes.length) return null;
 
       if (blockType == 0 && length >= 34) {
-        final p = dataOffset + 10;
-        final sampleRate =
-            (bytes[p] << 12) | (bytes[p + 1] << 4) | ((bytes[p + 2] & 0xF0) >> 4);
-        final channels = ((bytes[p + 2] & 0x0E) >> 1) + 1;
-        final bitDepth = (((bytes[p + 2] & 0x01) << 4) | ((bytes[p + 3] & 0xF0) >> 4)) + 1;
-        final totalSamples = ((bytes[p + 3] & 0x0F) << 32) |
-            (bytes[p + 4] << 24) |
-            (bytes[p + 5] << 16) |
-            (bytes[p + 6] << 8) |
-            bytes[p + 7];
+        final q = dataOffset + 10;
+        if (q + 8 > bytes.length) return null;
 
-        if (sampleRate <= 0 || channels <= 0 || bitDepth <= 0) {
-          return null;
-        }
+        final sampleRate =
+            (bytes[q] << 12) | (bytes[q + 1] << 4) | ((bytes[q + 2] & 0xF0) >> 4);
+        final channels = ((bytes[q + 2] & 0x0E) >> 1) + 1;
+        final bitDepth = (((bytes[q + 2] & 0x01) << 4) | ((bytes[q + 3] & 0xF0) >> 4)) + 1;
+        final totalSamples = ((bytes[q + 3] & 0x0F) << 32) |
+            (bytes[q + 4] << 24) |
+            (bytes[q + 5] << 16) |
+            (bytes[q + 6] << 8) |
+            bytes[q + 7];
+
+        if (sampleRate <= 0 || channels <= 0 || bitDepth <= 0) return null;
 
         final durationMs = totalSamples > 0
             ? ((totalSamples / sampleRate) * 1000).round()
@@ -162,45 +182,65 @@ class AudioImportService {
     );
   }
 
+  /// DSF (DSD) metadata parser - reads header safely using ByteData.
+  /// The DSF header structure is fixed:
+  ///   Bytes 0-3: "DSD " magic
+  ///   After that: "fmt " chunk with channel/sample info
   _ParsedMetadata? _parseDsfMetadata(Uint8List bytes, int fileSize) {
     if (bytes.length < 80) return null;
-    if (String.fromCharCodes(bytes.sublist(0, 4)) != 'DSD ') return null;
 
-    final fmtIndex = _indexOfAscii(bytes, 'fmt ');
+    // Verify DSD magic bytes directly (avoids String allocation)
+    if (bytes[0] != 0x44 || bytes[1] != 0x53 || bytes[2] != 0x44 || bytes[3] != 0x20) {
+      return null;
+    }
+
+    // Use ByteData for safe endian-aware reads (especially 64-bit)
+    final bd = ByteData.sublistView(bytes);
+
+    // Find "fmt " chunk by scanning bytes (0x666D7420)
+    int fmtIndex = -1;
+    final searchLimit = bytes.length - 52; // Need at least 52 bytes after fmt
+    for (int i = 0; i < searchLimit; i++) {
+      if (bytes[i] == 0x66 && bytes[i + 1] == 0x6D &&
+          bytes[i + 2] == 0x74 && bytes[i + 3] == 0x20) {
+        fmtIndex = i;
+        break;
+      }
+    }
+
     if (fmtIndex < 0 || fmtIndex + 52 > bytes.length) return null;
 
-    final channels = _readUint32LE(bytes, fmtIndex + 24);
-    final sampleRate = _readUint32LE(bytes, fmtIndex + 28);
-    final bitsPerSample = _readUint32LE(bytes, fmtIndex + 32);
-    final sampleCount = _readUint64LE(bytes, fmtIndex + 36);
+    try {
+      final channels = bd.getUint32(fmtIndex + 24, Endian.little);
+      final sampleRate = bd.getUint32(fmtIndex + 28, Endian.little);
+      final bitsPerSample = bd.getUint32(fmtIndex + 32, Endian.little);
+      // Use ByteData.getUint64 for proper 64-bit value reading
+      final sampleCount = bd.getUint64(fmtIndex + 36, Endian.little);
 
-    if (channels <= 0 || sampleRate <= 0 || bitsPerSample <= 0) return null;
+      if (channels <= 0 || sampleRate <= 0 || bitsPerSample <= 0) return null;
 
-    final durationMs = ((sampleCount / sampleRate) * 1000).round();
-    final bitrate = sampleRate * channels * bitsPerSample;
+      final durationMs = sampleRate > 0
+          ? ((sampleCount / sampleRate) * 1000).round()
+          : null;
+      final bitrate = sampleRate * channels * bitsPerSample;
 
-    return _ParsedMetadata(
-      sampleRate: sampleRate,
-      channels: channels,
-      bitDepth: bitsPerSample,
-      durationMs: durationMs > 0 ? durationMs : null,
-      bitrate: bitrate > 0 ? bitrate : _estimateBitrateBySize(fileSize),
-    );
-  }
-
-  int _indexOfAscii(Uint8List bytes, String value) {
-    final pattern = value.codeUnits;
-    for (int i = 0; i <= bytes.length - pattern.length; i++) {
-      bool match = true;
-      for (int j = 0; j < pattern.length; j++) {
-        if (bytes[i + j] != pattern[j]) {
-          match = false;
-          break;
-        }
-      }
-      if (match) return i;
+      return _ParsedMetadata(
+        sampleRate: sampleRate,
+        channels: channels,
+        bitDepth: bitsPerSample,
+        durationMs: durationMs != null && durationMs > 0 ? durationMs : null,
+        bitrate: bitrate > 0 ? bitrate : _estimateBitrateBySize(fileSize),
+      );
+    } catch (_) {
+      // If ByteData reads fail, return safe DSD64 defaults
+      return _ParsedMetadata(
+        sampleRate: 2822400,
+        channels: 2,
+        bitDepth: 1,
+        durationMs: null,
+        bitrate: _estimateBitrateBySize(fileSize),
+      );
     }
-    return -1;
   }
 
   int _readUint16LE(Uint8List bytes, int offset) {
@@ -212,17 +252,6 @@ class AudioImportService {
         (bytes[offset + 1] << 8) |
         (bytes[offset + 2] << 16) |
         (bytes[offset + 3] << 24);
-  }
-
-  int _readUint64LE(Uint8List bytes, int offset) {
-    return bytes[offset] |
-        (bytes[offset + 1] << 8) |
-        (bytes[offset + 2] << 16) |
-        (bytes[offset + 3] << 24) |
-        (bytes[offset + 4] << 32) |
-        (bytes[offset + 5] << 40) |
-        (bytes[offset + 6] << 48) |
-        (bytes[offset + 7] << 56);
   }
 
   int _estimateBitrateBySize(int size) {
