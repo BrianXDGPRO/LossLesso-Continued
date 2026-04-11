@@ -25,12 +25,7 @@ class SongDetailPage extends ConsumerStatefulWidget {
 
 class _SongDetailPageState extends ConsumerState<SongDetailPage> {
   bool _isConvertingDsf = false;
-
-  @override
-  void initState() {
-    super.initState();
-    Future.microtask(_processDsfIfNecessary);
-  }
+  String? _dsfError;
 
   @override
   void dispose() {
@@ -46,28 +41,47 @@ class _SongDetailPageState extends ConsumerState<SongDetailPage> {
     super.dispose();
   }
 
-  Future<void> _processDsfIfNecessary() async {
-    final state = ref.read(libraryControllerProvider);
-    Song? song;
-    for (final item in state.songs) {
-      if (item.id == widget.songId) {
-        song = item;
-        break;
+  bool _isDsf(Song song) => song.format.toLowerCase() == 'dsf';
+
+  /// Converts DSF to temp WAV on demand (not on page load)
+  Future<bool> _ensureDsfConverted(Song song) async {
+    if (!_isDsf(song)) return true; // Not DSF, nothing to do
+
+    // Check if already converted
+    final existing = ref.read(dsfTempWavProvider(widget.songId));
+    if (existing != null && File(existing).existsSync()) return true;
+
+    setState(() {
+      _isConvertingDsf = true;
+      _dsfError = null;
+    });
+
+    try {
+      final tempWavPath = await ref
+          .read(dsfConverterServiceProvider)
+          .convertDsfToTempWav(song.filePath);
+
+      if (!mounted) return false;
+
+      if (tempWavPath != null) {
+        ref.read(dsfTempWavProvider(widget.songId).notifier).state = tempWavPath;
+        setState(() => _isConvertingDsf = false);
+        return true;
+      } else {
+        setState(() {
+          _isConvertingDsf = false;
+          _dsfError = 'No se pudo convertir el archivo DSF';
+        });
+        return false;
       }
-    }
-    
-    if (song != null && song.format.toLowerCase() == 'dsf') {
-      final existingWav = ref.read(dsfTempWavProvider(widget.songId));
-      if (existingWav == null || !File(existingWav).existsSync()) {
-        setState(() => _isConvertingDsf = true);
-        final tempWavPath = await ref.read(dsfConverterServiceProvider).convertDsfToTempWav(song.filePath);
-        if (mounted) {
-          if (tempWavPath != null) {
-            ref.read(dsfTempWavProvider(widget.songId).notifier).state = tempWavPath;
-          }
-          setState(() => _isConvertingDsf = false);
-        }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isConvertingDsf = false;
+          _dsfError = 'Error al convertir DSF: $e';
+        });
       }
+      return false;
     }
   }
 
@@ -245,6 +259,35 @@ class _SongDetailPageState extends ConsumerState<SongDetailPage> {
                 ),
               ),
             const SizedBox(height: 14),
+            if (_isDsf(currentSong))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.tertiaryContainer.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.5)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline, color: Theme.of(context).colorScheme.tertiary, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          l10n.dsfPlaybackWarning,
+                          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (_dsfError != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(_dsfError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              ),
             Wrap(
               spacing: 10,
               runSpacing: 10,
@@ -255,12 +298,22 @@ class _SongDetailPageState extends ConsumerState<SongDetailPage> {
                   label: Text(l10n.play),
                 ),
                 FilledButton.icon(
-                  onPressed: _isConvertingDsf ? null : () => context.push('/spectrogram/${currentSong.id}'),
+                  onPressed: _isConvertingDsf ? null : () async {
+                    if (_isDsf(currentSong)) {
+                      final ok = await _ensureDsfConverted(currentSong);
+                      if (!ok || !context.mounted) return;
+                    }
+                    context.push('/spectrogram/${currentSong.id}');
+                  },
                   icon: _isConvertingDsf ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.bar_chart),
                   label: Text(_isConvertingDsf ? l10n.mappingPcm : l10n.spectrogram),
                 ),
                 FilledButton.icon(
                   onPressed: _isConvertingDsf ? null : () async {
+                    if (_isDsf(currentSong)) {
+                      final ok = await _ensureDsfConverted(currentSong);
+                      if (!ok || !context.mounted) return;
+                    }
                     final result = await controller.analyzeSong(currentSong);
                     if (result != null && context.mounted) {
                       context.push('/analysis/${currentSong.id}');
