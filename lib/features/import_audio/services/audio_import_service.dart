@@ -22,7 +22,11 @@ class AudioImportService {
     final now = DateTime.now();
     final fileName = p.basename(copiedPath);
     final ext = p.extension(copiedPath).replaceAll('.', '').toLowerCase();
-    final bytes = await file.readAsBytes();
+    // Read only the first 4MB to prevent OutOfMemoryError crashes on massive DSF/FLAC files
+    final raf = await file.open(mode: FileMode.read);
+    final bytes = await raf.read(4 * 1024 * 1024);
+    await raf.close();
+
     final metadata = _parseMetadata(ext, bytes, stats.size);
 
     final sampleRate = metadata?.sampleRate ?? _estimateSampleRate(ext);

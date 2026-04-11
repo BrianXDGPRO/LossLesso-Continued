@@ -5,6 +5,7 @@ import 'package:losslesso/l10n/app_localizations.dart';
 import '../../../../core/ui/app_scaffold.dart';
 import '../../../../shared/widgets/song_artwork.dart';
 import '../../../../shared/widgets/premium_section_header.dart';
+import '../../../fidelity_analysis/domain/fidelity_analysis.dart';
 import '../providers/library_controller.dart';
 
 class HomePage extends ConsumerWidget {
@@ -86,9 +87,10 @@ class _InlineHistoryPreview extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(libraryControllerProvider.notifier);
+    final state = ref.watch(libraryControllerProvider);
     final l10n = AppLocalizations.of(context)!;
 
-    return FutureBuilder(
+    return FutureBuilder<List<FidelityAnalysis>>(
       future: controller.loadHistory(),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
@@ -112,18 +114,23 @@ class _InlineHistoryPreview extends ConsumerWidget {
         final visible = items.take(3).toList();
         return Column(
           children: [
-            ...visible.map(
-              (a) => Card(
+            ...visible.map((a) {
+              final song = state.songs.where((s) => s.id == a.songId).firstOrNull;
+              final songTitle = song?.title ?? l10n.unknownTrack;
+
+              return Card(
                 child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
-                    child: const Icon(Icons.analytics_outlined),
-                  ),
-                  title: Text(a.fidelityLabel.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${l10n.score} ${a.fidelityScore.toStringAsFixed(1)} • ${a.heuristicVersion}'),
+                  leading: song != null
+                      ? SongArtwork(song: song, size: 40, borderRadius: 8)
+                      : CircleAvatar(
+                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                          child: const Icon(Icons.analytics_outlined),
+                        ),
+                  title: Text(songTitle, style: const TextStyle(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('${a.fidelityLabel.name} • ${l10n.score} ${a.fidelityScore.toStringAsFixed(1)}'),
                 ),
-              ),
-            ),
+              );
+            }),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(

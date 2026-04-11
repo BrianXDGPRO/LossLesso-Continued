@@ -6,12 +6,26 @@ import '../../../../shared/widgets/premium_section_header.dart';
 import '../../../../shared/widgets/song_artwork.dart';
 import '../../../library/presentation/providers/library_controller.dart';
 import 'package:losslesso/l10n/app_localizations.dart';
+import '../../../../features/fidelity_analysis/domain/fidelity_analysis.dart';
 
-class HistoryPage extends ConsumerWidget {
+class HistoryPage extends ConsumerStatefulWidget {
   const HistoryPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends ConsumerState<HistoryPage> {
+  late Future<List<FidelityAnalysis>> _historyFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _historyFuture = ref.read(libraryControllerProvider.notifier).loadHistory();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final controller = ref.read(libraryControllerProvider.notifier);
     final state = ref.watch(libraryControllerProvider);
     final l10n = AppLocalizations.of(context)!;
