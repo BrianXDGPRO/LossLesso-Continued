@@ -16,15 +16,22 @@
 -keep class com.mr.flutter.plugin.filepicker.** { *; }
 -keep class miguelruivo.flutter.plugins.filepicker.** { *; }
 
-# FFmpeg Kit
--keep class com.arthenica.ffmpegkit.flutter.** { *; }
+# FFmpeg Kit (ffmpeg_kit_flutter_new uses com.antonkarpenko, NOT com.arthenica)
+# ⚠️ DO NOT change these rules. The package name is com.antonkarpenko, not com.arthenica.
+-keep class com.antonkarpenko.ffmpegkit.** { *; }
 -keep class com.arthenica.ffmpegkit.** { *; }
+-keep class com.arthenica.smartexception.** { *; }
 
 # Just Audio & Others
 -keep class com.ryanheise.just_audio.** { *; }
 -keep class com.ryanheise.audio_session.** { *; }
 -keep class com.baseflow.permissionhandler.** { *; }
 
+# Audiotags
+-keep class com.nickaknudson.audiotags.** { *; }
+
 -dontwarn dev.flutter.plugins.**
 -dontwarn com.google.android.play.core.**
+-dontwarn com.arthenica.**
+-dontwarn com.antonkarpenko.**
 -ignorewarnings

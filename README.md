@@ -95,6 +95,8 @@ enum FidelityLabel {
 
 El archivo `android/app/proguard-rules.pro` contiene reglas `-keep` que protegen los plugins nativos de Flutter (file_picker, path_provider, just_audio, etc.) de ser eliminados por R8 durante la minificación.
 
+**⚠️ ATENCIÓN CON FFmpegKit:** El paquete `ffmpeg_kit_flutter_new` usa el namespace Java `com.antonkarpenko.ffmpegkit`, **NO** `com.arthenica.ffmpegkit`. Si las reglas ProGuard referencian el paquete equivocado, FFmpeg dejará de funcionar silenciosamente en Release builds y cualquier conversión DSF crasheará.
+
 **No borrar ni modificar este archivo** o los plugins nativos dejarán de funcionar en Release (MissingPluginException).
 
 ### 3. MainActivity.kt — Registro explícito de plugins
