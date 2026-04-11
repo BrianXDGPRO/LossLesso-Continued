@@ -19,6 +19,7 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
   final _player = AudioPlayer();
   bool _ready = false;
   String? _error;
+  bool _isDsf = false;
 
   @override
   void initState() {
@@ -30,6 +31,11 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     try {
       final state = ref.read(libraryControllerProvider);
       final song = state.songs.where((s) => s.id == widget.songId).first;
+      
+      if (mounted) {
+        setState(() => _isDsf = song.format.toLowerCase() == 'dsf');
+      }
+      
       await _player.setFilePath(song.filePath);
       if (mounted) {
         setState(() => _ready = true);
@@ -82,6 +88,33 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
                     title: l10n.playbackControl,
                     subtitle: l10n.localAudioOffline,
                   ),
+                  if (_isDsf) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.errorContainer.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Theme.of(context).colorScheme.error.withValues(alpha: 0.5)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.error),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              l10n.dsfPlaybackWarning,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
                   StreamBuilder<PlayerState>(
                     stream: _player.playerStateStream,
                     builder: (context, snapshot) {

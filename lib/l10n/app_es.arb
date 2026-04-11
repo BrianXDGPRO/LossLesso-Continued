@@ -98,5 +98,6 @@
   "playbackControl": "Control de reproduccion",
   "localAudioOffline": "Audio local offline con just_audio.",
   "pause": "Pausar",
-  "stop": "Detener"
+  "stop": "Detener",
+  "dsfPlaybackWarning": "El formato DSF (DSD) probablemente no pueda reproducirse en vivo debido a las limitaciones del motor de audio de Android, aunque sí puede ser analizado perfectamente offline."
 }

@@ -98,5 +98,6 @@
   "playbackControl": "Playback control",
   "localAudioOffline": "Local offline audio with just_audio.",
   "pause": "Pause",
-  "stop": "Stop"
+  "stop": "Stop",
+  "dsfPlaybackWarning": "The DSF (DSD) format likely cannot be played live due to Android's native audio engine constraints, though it can still be perfectly analyzed offline."
 }
