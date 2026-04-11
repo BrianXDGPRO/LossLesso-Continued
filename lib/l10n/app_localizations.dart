@@ -695,7 +695,7 @@ abstract class AppLocalizations {
   /// No description provided for @dsfPlaybackWarning.
   ///
   /// In es, this message translates to:
-  /// **'El formato DSF (DSD) probablemente no pueda reproducirse en vivo debido a las limitaciones del motor de audio de Android, aunque sí puede ser analizado perfectamente offline.'**
+  /// **'El formato DSF (DSD) no puede reproducirse en vivo debido a las limitaciones del motor de audio de Android, aunque sí puede ser analizado perfectamente offline.'**
   String get dsfPlaybackWarning;
 }
 

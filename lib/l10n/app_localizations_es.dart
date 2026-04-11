@@ -323,5 +323,5 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get dsfPlaybackWarning =>
-      'El formato DSF (DSD) probablemente no pueda reproducirse en vivo debido a las limitaciones del motor de audio de Android, aunque sí puede ser analizado perfectamente offline.';
+      'El formato DSF (DSD) no puede reproducirse en vivo debido a las limitaciones del motor de audio de Android, aunque sí puede ser analizado perfectamente offline.';
 }

@@ -321,5 +321,5 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dsfPlaybackWarning =>
-      'The DSF (DSD) format likely cannot be played live due to Android\'s native audio engine constraints, though it can still be perfectly analyzed offline.';
+      'The DSF (DSD) format cannot be played live due to Android\'s native audio engine constraints, though it can still be perfectly analyzed offline.';
 }
