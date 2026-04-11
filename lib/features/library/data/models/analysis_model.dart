@@ -13,10 +13,7 @@ class AnalysisModel extends FidelityAnalysis {
   });
 
   factory AnalysisModel.fromMap(Map<String, Object?> map) {
-    final label = FidelityLabel.values.firstWhere(
-      (e) => e.name == map['fidelity_label'] as String,
-      orElse: () => FidelityLabel.medium,
-    );
+    final label = FidelityLabelDisplay.fromKey(map['fidelity_label'] as String);
 
     return AnalysisModel(
       id: map['id'] as String,
@@ -35,7 +32,7 @@ class AnalysisModel extends FidelityAnalysis {
       'id': id,
       'song_id': songId,
       'fidelity_score': fidelityScore,
-      'fidelity_label': fidelityLabel.name,
+      'fidelity_label': fidelityLabel.key,
       'codec_type': codecType,
       'notes': notes,
       'heuristic_version': heuristicVersion,

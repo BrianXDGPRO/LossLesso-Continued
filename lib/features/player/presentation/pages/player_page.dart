@@ -43,7 +43,11 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     } catch (e) {
       if (mounted) {
         final l10n = AppLocalizations.of(context)!;
-        setState(() => _error = '${l10n.couldNotPlay} $e');
+        if (_isDsf) {
+          setState(() => _error = l10n.dsfPlaybackWarning);
+        } else {
+          setState(() => _error = '${l10n.couldNotPlay} $e');
+        }
       }
     }
   }
@@ -59,7 +63,36 @@ class _PlayerPageState extends ConsumerState<PlayerPage> {
     final l10n = AppLocalizations.of(context)!;
 
     if (_error != null) {
-      return Scaffold(appBar: AppBar(title: Text(l10n.player)), body: Center(child: Text(_error!)));
+      return AppScaffold(
+        title: l10n.player,
+        body: Center(
+          child: Card(
+            margin: const EdgeInsets.all(24),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _isDsf ? Icons.music_off_rounded : Icons.error_outline,
+                    size: 64,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
     }
 
     if (!_ready) {

@@ -5,6 +5,7 @@ import 'package:audiotags/audiotags.dart';
 import '../../../../core/ui/app_scaffold.dart';
 import '../../../../shared/widgets/premium_section_header.dart';
 import '../../domain/entities/song.dart';
+import '../../../fidelity_analysis/domain/fidelity_analysis.dart';
 import '../providers/library_controller.dart';
 import 'package:losslesso/l10n/app_localizations.dart';
 
@@ -25,7 +26,7 @@ class AnalysisResultPage extends ConsumerWidget {
       return Scaffold(body: Center(child: Text(l10n.noAnalysisData)));
     }
 
-    final summary = 'LOSSLESSO\n${l10n.songLabel}: ${song.title}\n${l10n.formatLabel}: ${song.format}\n${l10n.score}: ${analysis.fidelityScore.toStringAsFixed(1)}\n${l10n.classificationLabel}: ${analysis.fidelityLabel.name}';
+    final summary = 'LOSSLESSO\n${l10n.songLabel}: ${song.title}\n${l10n.formatLabel}: ${song.format}\n${l10n.score}: ${analysis.fidelityScore.toStringAsFixed(1)}\n${l10n.classificationLabel}: ${analysis.fidelityLabel.displayName}';
 
     return AppScaffold(
       title: l10n.analysisResult,
@@ -46,7 +47,7 @@ class AnalysisResultPage extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _ScoreRow(score: analysis.fidelityScore, label: analysis.fidelityLabel.name, l10n: l10n),
+                    _ScoreRow(score: analysis.fidelityScore, label: analysis.fidelityLabel.displayName, l10n: l10n),
                     const SizedBox(height: 14),
                     Text('${l10n.codec}: ${analysis.codecType}'),
                     Text('${l10n.heuristic}: ${analysis.heuristicVersion}'),

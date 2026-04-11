@@ -82,7 +82,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                               children: [
                                 Text(songTitle, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                                 const SizedBox(height: 2),
-                                Text(a.fidelityLabel.name, style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                                Text(a.fidelityLabel.displayName, style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                               ],
                             ),
                             subtitle: Padding(

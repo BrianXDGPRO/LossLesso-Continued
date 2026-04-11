@@ -10,6 +10,7 @@ import '../../../../shared/widgets/premium_section_header.dart';
 import '../../../../shared/widgets/spectrogram_zoom_dialog.dart';
 import '../../domain/entities/song.dart';
 import '../../domain/entities/spectrogram_cache.dart';
+import '../../../fidelity_analysis/domain/fidelity_analysis.dart';
 import '../providers/library_controller.dart';
 import 'package:losslesso/l10n/app_localizations.dart';
 
@@ -238,7 +239,7 @@ class _SongDetailPageState extends ConsumerState<SongDetailPage> {
                       Text(l10n.latestAnalysis, style: const TextStyle(fontWeight: FontWeight.w800)),
                       const SizedBox(height: 8),
                       Text('${l10n.score}: ${analysis.fidelityScore.toStringAsFixed(1)} / 100'),
-                      Text('${l10n.classificationLabel}: ${analysis.fidelityLabel.name}'),
+                      Text('${l10n.classificationLabel}: ${analysis.fidelityLabel.displayName}'),
                     ],
                   ),
                 ),

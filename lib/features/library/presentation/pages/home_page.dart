@@ -127,7 +127,7 @@ class _InlineHistoryPreview extends ConsumerWidget {
                           child: const Icon(Icons.analytics_outlined),
                         ),
                   title: Text(songTitle, style: const TextStyle(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${a.fidelityLabel.name} • ${l10n.score} ${a.fidelityScore.toStringAsFixed(1)}'),
+                  subtitle: Text('${a.fidelityLabel.displayName} • ${l10n.score} ${a.fidelityScore.toStringAsFixed(1)}'),
                 ),
               );
             }),
