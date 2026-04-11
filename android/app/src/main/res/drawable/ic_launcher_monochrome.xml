@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Anillo circular (Outer radius 32, inner 28) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="
+            M 54 22 
+            A 32 32 0 1 1 54 86 
+            A 32 32 0 1 1 54 22 Z
+            M 54 26 
+            A 28 28 0 1 0 54 82 
+            A 28 28 0 1 0 54 26 Z
+            M 38 46 H 42 V 62 H 38 Z
+            M 45 38 H 49 V 70 H 45 Z
+            M 52 30 H 56 V 78 H 52 Z
+            M 59 42 H 63 V 66 H 59 Z
+            M 66 48 H 70 V 60 H 66 Z
+        "/>
+</vector>
