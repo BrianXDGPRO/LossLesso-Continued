@@ -14,7 +14,13 @@ LOSSLESSO es una app Flutter para analisis de audio offline enfocada en fidelida
 - Iconos adaptativos con soporte Material You (Android 13+).
 
 ## Capturas
+### 📸 Capturas de Pantalla
 
+<p align="center">
+  <img src="screenshots/home.png" width="250" />
+  <img src="screenshots/espectrograma.png" width="250" />
+  <img src="screenshots/espectrograma2.png" width="250" />
+</p>
 
 
 ## Requisitos
