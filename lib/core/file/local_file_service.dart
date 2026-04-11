@@ -22,8 +22,12 @@ class LocalFileService {
     }
 
     final destination = p.join(libraryDir.path, p.basename(sourcePath));
-    final copiedFile = await source.copy(destination);
-    return copiedFile.path;
+    // Use stream-based copy to avoid loading entire file into RAM
+    // (critical for large DSF/DSD files that can be 500MB+)
+    final input = source.openRead();
+    final output = File(destination).openWrite();
+    await input.pipe(output);
+    return destination;
   }
 
   Future<bool> exists(String path) async {

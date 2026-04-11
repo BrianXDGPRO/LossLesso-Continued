@@ -13,7 +13,7 @@ class AnalysisModel extends FidelityAnalysis {
   });
 
   factory AnalysisModel.fromMap(Map<String, Object?> map) {
-    final label = FidelityLabelDisplay.fromKey(map['fidelity_label'] as String);
+    final label = FidelityLabel.fromKey(map['fidelity_label'] as String);
 
     return AnalysisModel(
       id: map['id'] as String,
