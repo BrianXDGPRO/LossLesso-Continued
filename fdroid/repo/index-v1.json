@@ -1,0 +1,174 @@
+{
+  "repo": {
+    "timestamp": 1797311198000,
+    "version": 20002,
+    "name": "LossLesso-Continued F-Droid Repo",
+    "icon": "icon.png",
+    "address": "https://brianxdgpro.github.io/LossLesso-Continued/fdroid/repo",
+    "description": "Official F-Droid repository for LossLesso-Continued (Audiophile HD spectrogram analyzer, Navidrome client, and local music player)."
+  },
+  "requests": {
+    "install": [],
+    "uninstall": []
+  },
+  "apps": [
+    {
+      "authorName": "Luis Nafate, BrianXDGPRO",
+      "categories": [
+        "Multimedia"
+      ],
+      "suggestedVersionName": "1.0.0",
+      "suggestedVersionCode": "5",
+      "issueTracker": "https://github.com/BrianXDGPRO/LossLesso-Continued/issues",
+      "license": "Apache-2.0",
+      "sourceCode": "https://github.com/BrianXDGPRO/LossLesso-Continued",
+      "added": 1797311168000,
+      "packageName": "com.losslesso.app.losslesso",
+      "lastUpdated": 1797311168000,
+      "localized": {
+        "en-US": {
+          "description": "LossLesso is an offline and self-hosted audio fidelity analyzer and player for Android (maintained in LossLesso-Continued). Verify whether your FLAC, WAV, ALAC, or Hi-Res files are genuinely lossless or upsampled/transcoded fakes using a true high-definition spectrogram engine.\n\nKey Features:\n\n- HD Spectrogram Engine (1600x1024): Independent Radix-2 Cooley-Tukey FFT engine built from scratch in Dart with Hann and Blackman-Harris windows, coherent-gain dBFS normalization, and Hi-Res support up to 192 kHz. Its classic palette and layout are visually inspired by Spek for familiarity without using Spek's engine or code.\n- 16x Vector Zoom & On-Demand Re-FFT: Axes, dB bar, stream info, and interactive Hz/dB crosshair stay crisp at any magnification. Deep zoom automatically runs a 4096-pt HD Re-FFT over the visible viewport.\n- Cutoff Detection & Toggle: Automatically highlights frequency brickwall shelves (16 kHz / 18-20 kHz) to spot lossy transcodes, with an inline toggle to show or hide the dashed cutoff line in both standard and fullscreen modes.\n- Fidelity Score Breakdown: Explains every rating out of 100 across Format, Bitrate, Sample Rate, and Bit Depth, plus 2400x1200 HD PNG export.\n- Navidrome / OpenSubsonic Client: Salted MD5 token auth (v1.16.1), RAW untouched streaming, and live-progress downloads straight into the HD spectrogram inspector.\n- Local Music Explorer & Persistent Player: Browse device music folders without duplicating files, play in the background with a compact mini player, and track playback live with an optional synced cursor line on the spectrogram.\n- Privacy-First & Bilingual: Works completely offline with no ads, telemetry, or trackers, and adapts automatically to English and Spanish.\n",
+          "icon": "icon_-tgYSIEH3pqJUOHvcY9PQs0g7sCfd3ivxFux_HbyqzY=.png",
+          "name": "LossLesso",
+          "phoneScreenshots": [
+            "1_spectrogram_hd.png",
+            "2_spectrogram_sync.png",
+            "3_navidrome.png",
+            "4_local_music.png",
+            "5_player.png",
+            "6_preferences.png"
+          ],
+          "summary": "Audiophile HD spectrogram analyzer, Navidrome and local music player",
+          "whatsNew": "LossLesso-Continued v1.0.0:\n- New 1600x1024 HD FFT engine (inspired by Spek layout, built from scratch in Dart) with 16x vector zoom, 4096-pt Re-FFT, and inline cutoff line toggle\n- Fidelity score breakdown explaining each metric out of 100\n- Full Navidrome / OpenSubsonic integration with RAW streaming and download progress\n- Local folder explorer tab, background mini player, synced spectrogram playhead, and responsive tablet UI\n"
+        },
+        "es-ES": {
+          "description": "LossLesso es un analizador de fidelidad de audio y reproductor para Android sin rastreadores (mantenido en LossLesso-Continued). Comprueba si tus archivos FLAC, WAV, ALAC o Hi-Res son realmente sin p\u00e9rdida o reconversiones falsas mediante un motor de espectrogramas en alta definici\u00f3n.\n\nCaracter\u00edsticas principales:\n\n- Motor de Espectrograma HD (1600x1024): Motor FFT Radix-2 Cooley-Tukey propio desarrollado desde cero en Dart con ventanas Hann y Blackman-Harris, normalizaci\u00f3n dBFS y soporte Hi-Res hasta 192 kHz. Su paleta cl\u00e1sica y dise\u00f1o est\u00e1n inspirados visualmente en Spek para facilitar su lectura, sin utilizar el motor ni c\u00f3digo de Spek.\n- Zoom Vectorial 16x y Re-FFT Bajo Demanda: Ejes, barra de dB, encabezado de stream y cursor Hz/dB siempre n\u00edtidos. Al ampliar profundamente ejecuta un Re-FFT de 4096 puntos sobre la regi\u00f3n visible.\n- Detecci\u00f3n e Interruptor de Cutoff: Resalta cortes brickwall (16 kHz / 18-20 kHz) para detectar archivos reconvertidos e incluye bot\u00f3n directo para mostrar u ocultar la l\u00ednea de corte en vista normal y pantalla completa.\n- Desglose de Puntuaci\u00f3n: Explica cada calificaci\u00f3n sobre 100 seg\u00fan Formato, Bitrate, Frecuencia de muestreo y Profundidad de bits, adem\u00e1s de exportaci\u00f3n PNG a 2400x1200.\n- Integraci\u00f3n con Navidrome / OpenSubsonic: Autenticaci\u00f3n segura por token MD5 con salt (v1.16.1), streaming en calidad RAW y descarga con barra de porcentaje hacia el an\u00e1lisis HD.\n- Explorador Local y Reproductor Persistente: Explora carpetas locales sin duplicar archivos, reproduce en segundo plano con mini reproductor flotante y sigue la pista con una l\u00ednea sincronizada opcional sobre el espectrograma.\n- Privacidad y Biling\u00fce: Sin anuncios ni telemetr\u00eda, con soporte completo en Espa\u00f1ol e Ingl\u00e9s.\n",
+          "name": "LossLesso",
+          "summary": "Analizador audi\u00f3filo de espectrogramas HD, Navidrome y m\u00fasica local",
+          "whatsNew": "LossLesso-Continued v1.0.0:\n- Nuevo motor FFT HD 1600x1024 propio en Dart (est\u00e9tica inspirada en Spek), zoom vectorial 16x, Re-FFT 4096-pt e interruptor para la l\u00ednea de cutoff\n- Desglose detallado de la puntuaci\u00f3n de fidelidad sobre 100\n- Integraci\u00f3n con Navidrome / OpenSubsonic con streaming RAW y descarga con progreso\n- Pesta\u00f1a Local, mini reproductor en segundo plano, l\u00ednea sincronizada en espectrograma e interfaz para tablet\n"
+        }
+      }
+    }
+  ],
+  "packages": {
+    "com.losslesso.app.losslesso": [
+      {
+        "added": 1797311168000,
+        "apkName": "app-x86_64-release.apk",
+        "hash": "a8af7a27b94e3bdbc9c9e69b9ef363a4cf094fe27599f12c2142586814f57f0c",
+        "hashType": "sha256",
+        "minSdkVersion": 24,
+        "nativecode": [
+          "x86_64"
+        ],
+        "packageName": "com.losslesso.app.losslesso",
+        "sig": "c4fdf0f30515429296274a2f169fa587",
+        "signer": "e1d06ca10e7d5a014c4cefca7515431a5cd4a319f8fda647feadf4a665594844",
+        "size": 73773911,
+        "targetSdkVersion": 36,
+        "uses-permission": [
+          [
+            "android.permission.INTERNET",
+            null
+          ],
+          [
+            "android.permission.ACCESS_NETWORK_STATE",
+            null
+          ],
+          [
+            "android.permission.READ_MEDIA_AUDIO",
+            null
+          ],
+          [
+            "android.permission.READ_EXTERNAL_STORAGE",
+            32
+          ],
+          [
+            "com.losslesso.app.losslesso.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            null
+          ]
+        ],
+        "versionCode": 4005,
+        "versionName": "1.0.0"
+      },
+      {
+        "added": 1797311168000,
+        "apkName": "app-arm64-v8a-release.apk",
+        "hash": "65ba68f55e519176d6a420c0e96aeea59712f386388c7679e9791f7988028870",
+        "hashType": "sha256",
+        "minSdkVersion": 24,
+        "nativecode": [
+          "arm64-v8a"
+        ],
+        "packageName": "com.losslesso.app.losslesso",
+        "sig": "c4fdf0f30515429296274a2f169fa587",
+        "signer": "e1d06ca10e7d5a014c4cefca7515431a5cd4a319f8fda647feadf4a665594844",
+        "size": 65649654,
+        "targetSdkVersion": 36,
+        "uses-permission": [
+          [
+            "android.permission.INTERNET",
+            null
+          ],
+          [
+            "android.permission.ACCESS_NETWORK_STATE",
+            null
+          ],
+          [
+            "android.permission.READ_MEDIA_AUDIO",
+            null
+          ],
+          [
+            "android.permission.READ_EXTERNAL_STORAGE",
+            32
+          ],
+          [
+            "com.losslesso.app.losslesso.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            null
+          ]
+        ],
+        "versionCode": 2005,
+        "versionName": "1.0.0"
+      },
+      {
+        "added": 1797311168000,
+        "apkName": "app-armeabi-v7a-release.apk",
+        "hash": "d981e63bce812006b623b2daefa3ed90e4563f9a2045895de9cbdd36f4dbed54",
+        "hashType": "sha256",
+        "minSdkVersion": 24,
+        "nativecode": [
+          "armeabi-v7a"
+        ],
+        "packageName": "com.losslesso.app.losslesso",
+        "sig": "c4fdf0f30515429296274a2f169fa587",
+        "signer": "e1d06ca10e7d5a014c4cefca7515431a5cd4a319f8fda647feadf4a665594844",
+        "size": 100974074,
+        "targetSdkVersion": 36,
+        "uses-permission": [
+          [
+            "android.permission.INTERNET",
+            null
+          ],
+          [
+            "android.permission.ACCESS_NETWORK_STATE",
+            null
+          ],
+          [
+            "android.permission.READ_MEDIA_AUDIO",
+            null
+          ],
+          [
+            "android.permission.READ_EXTERNAL_STORAGE",
+            32
+          ],
+          [
+            "com.losslesso.app.losslesso.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+            null
+          ]
+        ],
+        "versionCode": 1005,
+        "versionName": "1.0.0"
+      }
+    ]
+  }
+}

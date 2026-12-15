@@ -1,0 +1,17 @@
+{
+  "repo": {
+    "icon": {
+      "en-US": {
+        "sha256": "4d455dc8b5378b2cfd4e22918bb0aba10f13fafff4e43e7a9587538c32884956",
+        "size": 32312
+      }
+    },
+    "timestamp": 1797311198000,
+    "categories": {
+      "fdroid-site": null
+    }
+  },
+  "packages": {
+    "4d455dc8b5378b2cfd4e22918bb0aba10f13fafff4e43e7a9587538c32884956": null
+  }
+}

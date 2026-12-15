@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LossLesso-Continued — F-Droid & Obtainium Repository</title>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --card: #131b2c;
+      --border: #23304d;
+      --text: #e6edf7;
+      --muted: #98a6c4;
+      --accent: #00d68f;
+      --accent-soft: rgba(0, 214, 143, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 32px 16px;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.75rem; }
+    h2 { margin: 0 0 12px; font-size: 1.2rem; color: var(--accent); }
+    p { margin: 0 0 12px; color: var(--muted); }
+    code, pre {
+      background: #090d16;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9rem;
+    }
+    code { padding: 2px 6px; word-break: break-all; }
+    pre { padding: 12px 14px; overflow-x: auto; margin: 10px 0 14px; }
+    .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: center; }
+    .qr {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 10px;
+      display: inline-block;
+    }
+    .qr img { display: block; width: 200px; height: 200px; }
+    .btn {
+      display: inline-block;
+      background: var(--accent);
+      color: #06130e;
+      font-weight: 700;
+      text-decoration: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      margin-right: 10px;
+      margin-top: 6px;
+    }
+    .btn.secondary {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>LossLesso-Continued</h1>
+      <p>Self-hosted F-Droid repository and Obtainium distribution hub for <strong>LossLesso</strong> — Audiophile HD spectrogram analyzer, Navidrome / OpenSubsonic client, and local music player.</p>
+      <a class="btn" href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/%7B%22id%22%3A%22com.losslesso.app.losslesso%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FBrianXDGPRO%2FLossLesso-Continued%22%2C%22author%22%3A%22BrianXDGPRO%22%2C%22name%22%3A%22LossLesso%22%7D">Add to Obtainium</a>
+      <a class="btn secondary" href="https://github.com/BrianXDGPRO/LossLesso-Continued/releases/latest">GitHub Releases</a>
+      <a class="btn secondary" href="https://github.com/BrianXDGPRO/LossLesso-Continued">Source Code</a>
+    </div>
+
+    <div class="card">
+      <h2>F-Droid / Neo Store Repository</h2>
+      <div class="row">
+        <div class="qr">
+          <img src="fdroid/repo/qr.png" alt="F-Droid Repository QR Code" />
+        </div>
+        <div style="flex:1; min-width: 260px;">
+          <p>Scan the QR code with F-Droid or Neo Store, or add the repository URL manually:</p>
+          <pre>https://brianxdgpro.github.io/LossLesso-Continued/fdroid/repo</pre>
+          <p>SHA-256 Fingerprint:</p>
+          <pre>99D3D549A3BA30393B9BC7435A6E0969840347D7F5F9638C72CB921A3AEECA7F</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>APK Signing Certificate (App Updates)</h2>
+      <p>All release APKs distributed here and on GitHub Releases are signed with the same release certificate:</p>
+      <pre>CN=BrianXDGPRO
+SHA-256: e1d06ca10e7d5a014c4cefca7515431a5cd4a319f8fda647feadf4a665594844</pre>
+    </div>
+  </div>
+</body>
+</html>

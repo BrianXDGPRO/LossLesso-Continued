@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<fdroid>
+	<repo icon="icon.png" name="LossLesso-Continued F-Droid Repo" pubkey="308204eb308202d3a003020102020825ed81777c291c2c300d06092a864886f70d01010c050030233121301f06035504031318427269616e58444750524f20462d44726f6964205265706f3020170d3236313231353035303535305a180f32303534303530323035303535305a30233121301f06035504031318427269616e58444750524f20462d44726f6964205265706f30820222300d06092a864886f70d01010105000382020f003082020a0282020100d352b4f7aa568036443adad91379892cd7fd5c0a928287ec3f45f4e74a364b780734c6dc626e29257bc3ab4167010d1f22182e563734a5456eea75605c96d8a8d063b4f63ae47924b0256386aba7379dc859710ded273c8df7a8db11fc6be545fd799270a20fffd65ee748df5cf4ef0717cac0ecae0c65cadaa5d1c70be89af6e2e710eca52341bda52874640720643b07d4c5f981724645fe485308030ff7224dd23965163b8189335f796cef9d7b372eaf843beea3cf310bcee131183526e5c6037c6ed4c339c4344a9aad89e5a68cfa225a0c7fe5ef5be0c4b51dc85e9e2478066e84c3f6e08d98a9c41cab08e50121790dbfc7489f07b5cbc15d6b360c7c0f03b519e8c7a4216fe4bec5ed8704cdbc786538e8f32eea5c99d2a95464b9f5e185b34bee3e221a51ef0c87a6bc7c9b37db01e865a5102c0ab86e70825b36211d249c58139ec03b5d8811b9c4282b934a3d869b8acff931bca96019cf9be159ff72060dd3ae9f178940e12536c6a9ea22dba5ae0f49987e9666f9fdeb26300d8846cee9c36b7afa25be994714e492c51e68e327d7c6788be9d3b4a3327911faea210e5b51a650f95f9992dfe17f1f53125a4fc8208d533812f5066dd1a025637f5c13b2001efb41437013f793b80fa1a216872957449e12b033e92b35ec292f5ace7fa15a647f9155e3939c7abf904be10178a120898c1b6ba111d8482096210203010001a321301f301d0603551d0e04160414324f3e14736270678ee1c181b8c963359a904ef8300d06092a864886f70d01010c050003820201000d76355e1d032761ffd963738d9a75a046dc2087006bd2d80eb0160c244170ad12abc3cd80a178df6e2eb021c0ef9c2772623799842f2da639e0d898007ada3435d7c72d47be482802a559339f2e44cf0efc2dcd3f115d0564bbf658462a82ee2b6061b59fed3cc1803b6d37d80828625087788d4d469427360b5a13b004084ea7101a09cc03c9c267b9009af7e8a077fb4f112fb34b9ff24d3cc730d6c9831228bd044bf8a1b8d9007435087f380a0cd066bbf7d91fb82bb9c0300819f1221510223ceffdef7b7dd18e38055721c21f000a1da0911b4d30591507bcc71dbeabfec6130162ba79b0cb4ac7f4e9ac036f682fa33ffef08e5c67adb116d5186a4bcae7681828d9175b3f33be0b93385c90da3c045c8d2e566924fecbee1b989cc021289e60d514369edf38f911485f421b7ed03fe2c56b227765f731383b917ec01b97c832278165bb1a45c2c29f2f95796ad0d5f6ff5157af2d017863cd8842cee3d7382d8573d32d9986df394b6ff821354e87a37931ac61ae78b9124d60dd5cb1e5d30ca64d85a8986c3c182bf8a1753cba30675fcaf396d3a92e572e1a229c2dbae0d5efd2f6a73240b055519fa1850d8b213a3a2e1b79bbc6b639998d4fb79a7f1ec5d84e92fd61bf0d1ab930b90d66539066b4ae843edd1f41dcbd73003fa9149124dde29da351eb36da19a75eeafdcf391509d6ace79cd120bb09c1e092" timestamp="1797311198" url="https://brianxdgpro.github.io/LossLesso-Continued/fdroid/repo" version="20002">
+		<description>Official F-Droid repository for LossLesso-Continued (Audiophile HD spectrogram analyzer, Navidrome client, and local music player).</description>
+	</repo>
+	<application id="com.losslesso.app.losslesso">
+		<id>com.losslesso.app.losslesso</id>
+		<added>2026-12-15</added>
+		<lastupdated>2026-12-15</lastupdated>
+		<name>LossLesso</name>
+		<summary>Audiophile HD spectrogram analyzer, Navidrome and local music player</summary>
+		<desc>LossLesso is an offline and self-hosted audio fidelity analyzer and player for Android (maintained in LossLesso-Continued). Verify whether your FLAC, WAV, ALAC, or Hi-Res files are genuinely lossless or upsampled/transcoded fakes using a true high-definition spectrogram engine.
+
+Key Features:
+
+- HD Spectrogram Engine (1600x1024): Independent Radix-2 Cooley-Tukey FFT engine built from scratch in Dart with Hann and Blackman-Harris windows, coherent-gain dBFS normalization, and Hi-Res support up to 192 kHz. Its classic palette and layout are visually inspired by Spek for familiarity without using Spek's engine or code.
+- 16x Vector Zoom &amp; On-Demand Re-FFT: Axes, dB bar, stream info, and interactive Hz/dB crosshair stay crisp at any magnification. Deep zoom automatically runs a 4096-pt HD Re-FFT over the visible viewport.
+- Cutoff Detection &amp; Toggle: Automatically highlights frequency brickwall shelves (16 kHz / 18-20 kHz) to spot lossy transcodes, with an inline toggle to show or hide the dashed cutoff line in both standard and fullscreen modes.
+- Fidelity Score Breakdown: Explains every rating out of 100 across Format, Bitrate, Sample Rate, and Bit Depth, plus 2400x1200 HD PNG export.
+- Navidrome / OpenSubsonic Client: Salted MD5 token auth (v1.16.1), RAW untouched streaming, and live-progress downloads straight into the HD spectrogram inspector.
+- Local Music Explorer &amp; Persistent Player: Browse device music folders without duplicating files, play in the background with a compact mini player, and track playback live with an optional synced cursor line on the spectrogram.
+- Privacy-First &amp; Bilingual: Works completely offline with no ads, telemetry, or trackers, and adapts automatically to English and Spanish.
+</desc>
+		<license>Apache-2.0</license>
+		<categories>Multimedia</categories>
+		<category>Multimedia</category>
+		<web></web>
+		<source>https://github.com/BrianXDGPRO/LossLesso-Continued</source>
+		<tracker>https://github.com/BrianXDGPRO/LossLesso-Continued/issues</tracker>
+		<author>Luis Nafate, BrianXDGPRO</author>
+		<marketversion>1.0.0</marketversion>
+		<marketvercode>5</marketvercode>
+		<package>
+			<version>1.0.0</version>
+			<versioncode>4005</versioncode>
+			<apkname>app-x86_64-release.apk</apkname>
+			<hash type="sha256">a8af7a27b94e3bdbc9c9e69b9ef363a4cf094fe27599f12c2142586814f57f0c</hash>
+			<size>73773911</size>
+			<sdkver>24</sdkver>
+			<targetSdkVersion>36</targetSdkVersion>
+			<added>2026-12-15</added>
+			<sig>c4fdf0f30515429296274a2f169fa587</sig>
+			<permissions>ACCESS_NETWORK_STATE,INTERNET,READ_EXTERNAL_STORAGE,READ_MEDIA_AUDIO,com.losslesso.app.losslesso.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</permissions>
+			<uses-permission maxSdkVersion="32" name="android.permission.READ_EXTERNAL_STORAGE"/>
+			<nativecode>x86_64</nativecode>
+		</package>
+		<package>
+			<version>1.0.0</version>
+			<versioncode>2005</versioncode>
+			<apkname>app-arm64-v8a-release.apk</apkname>
+			<hash type="sha256">65ba68f55e519176d6a420c0e96aeea59712f386388c7679e9791f7988028870</hash>
+			<size>65649654</size>
+			<sdkver>24</sdkver>
+			<targetSdkVersion>36</targetSdkVersion>
+			<added>2026-12-15</added>
+			<sig>c4fdf0f30515429296274a2f169fa587</sig>
+			<permissions>ACCESS_NETWORK_STATE,INTERNET,READ_EXTERNAL_STORAGE,READ_MEDIA_AUDIO,com.losslesso.app.losslesso.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</permissions>
+			<uses-permission maxSdkVersion="32" name="android.permission.READ_EXTERNAL_STORAGE"/>
+			<nativecode>arm64-v8a</nativecode>
+		</package>
+		<package>
+			<version>1.0.0</version>
+			<versioncode>1005</versioncode>
+			<apkname>app-armeabi-v7a-release.apk</apkname>
+			<hash type="sha256">d981e63bce812006b623b2daefa3ed90e4563f9a2045895de9cbdd36f4dbed54</hash>
+			<size>100974074</size>
+			<sdkver>24</sdkver>
+			<targetSdkVersion>36</targetSdkVersion>
+			<added>2026-12-15</added>
+			<sig>c4fdf0f30515429296274a2f169fa587</sig>
+			<permissions>ACCESS_NETWORK_STATE,INTERNET,READ_EXTERNAL_STORAGE,READ_MEDIA_AUDIO,com.losslesso.app.losslesso.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION</permissions>
+			<uses-permission maxSdkVersion="32" name="android.permission.READ_EXTERNAL_STORAGE"/>
+			<nativecode>armeabi-v7a</nativecode>
+		</package>
+	</application>
+</fdroid>
