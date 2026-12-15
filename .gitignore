@@ -57,5 +57,6 @@ spek_spectrogram_matplotlib.png
 
 # Release signing secrets (never commit)
 android/key.properties
+android/fdroid-repo.properties
 *.jks
 *.keystore

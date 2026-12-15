@@ -44,6 +44,31 @@
 
 ---
 
+## Installation
+
+### Option 1: Obtainium (Automatic GitHub Releases Updates)
+1. Install [Obtainium](https://obtainium.imranr.dev/) on Android.
+2. Tap this one-click link on your device: [**Add LossLesso to Obtainium**](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/%7B%22id%22%3A%22com.losslesso.app.losslesso%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FBrianXDGPRO%2FLossLesso-Continued%22%2C%22author%22%3A%22BrianXDGPRO%22%2C%22name%22%3A%22LossLesso%22%7D).
+   - Or manually: open Obtainium -> **Add App** -> paste `https://github.com/BrianXDGPRO/LossLesso-Continued` and pick the APK matching your device (`arm64-v8a` for modern 64-bit devices).
+
+### Option 2: Self-Hosted F-Droid / Neo Store Repository
+Add this repository in **F-Droid** (`Settings -> Repositories -> +`) or **Neo Store**, or scan the QR code below:
+
+- **Repository URL**: `https://brianxdgpro.github.io/LossLesso-Continued/fdroid/repo`
+- **SHA-256 Fingerprint**: `99D3D549A3BA30393B9BC7435A6E0969840347D7F5F9638C72CB921A3AEECA7F`
+
+<p>
+  <img src="screenshots/fdroid_repo_qr.png" alt="F-Droid Repository QR Code" width="220" />
+</p>
+
+### Option 3: Direct APK Download
+Download the signed release APKs directly from [**GitHub Releases**](https://github.com/BrianXDGPRO/LossLesso-Continued/releases/latest):
+- `app-arm64-v8a-release.apk` (recommended for modern 64-bit phones and tablets)
+- `app-armeabi-v7a-release.apk` (32-bit Android devices)
+- `app-x86_64-release.apk` (PC emulators / x86_64 devices)
+
+---
+
 ## Screenshots
 
 <table>
