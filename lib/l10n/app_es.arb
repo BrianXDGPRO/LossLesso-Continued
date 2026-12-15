@@ -467,5 +467,6 @@
     }
   },
   "ratingCaveatNote": "Nota: esta puntuación evalúa los metadatos y el formato del archivo. Abre el Espectrograma HD para verificar visualmente que no sea un archivo reconvertido o falso.",
-  "openHdSpectrogram": "Abrir Espectrograma HD"
+  "openHdSpectrogram": "Abrir Espectrograma HD",
+  "cutoffLineChip": "Línea de corte"
 }

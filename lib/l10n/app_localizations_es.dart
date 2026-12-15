@@ -1017,4 +1017,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get openHdSpectrogram => 'Abrir Espectrograma HD';
+
+  @override
+  String get cutoffLineChip => 'Línea de corte';
 }

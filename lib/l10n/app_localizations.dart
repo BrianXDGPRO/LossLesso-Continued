@@ -1876,6 +1876,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Abrir Espectrograma HD'**
   String get openHdSpectrogram;
+
+  /// No description provided for @cutoffLineChip.
+  ///
+  /// In es, this message translates to:
+  /// **'Línea de corte'**
+  String get cutoffLineChip;
 }
 
 class _AppLocalizationsDelegate

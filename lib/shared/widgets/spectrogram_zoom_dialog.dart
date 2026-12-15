@@ -195,6 +195,7 @@ class _StudioSpectrogramFullscreenState extends ConsumerState<_StudioSpectrogram
   late double _minDb;
   late bool _logFreqScale;
   late bool _showPlaybackLine;
+  late bool _showCutoffLine;
   bool _crosshair = false;
   bool _landscape = false;
   double _zoom = 1.0;
@@ -207,6 +208,7 @@ class _StudioSpectrogramFullscreenState extends ConsumerState<_StudioSpectrogram
     _minDb = widget.initialMinDb;
     _logFreqScale = widget.initialLogFreqScale;
     _showPlaybackLine = widget.initialShowPlaybackLine;
+    _showCutoffLine = widget.showCutoffLine;
   }
 
   @override
@@ -392,6 +394,17 @@ class _StudioSpectrogramFullscreenState extends ConsumerState<_StudioSpectrogram
                     },
                   ),
                   const SizedBox(width: 6),
+                  _ToolBtn(
+                    icon: Icons.horizontal_rule_rounded,
+                    label: l10n.cutoffLineChip,
+                    active: _showCutoffLine,
+                    onTap: () {
+                      final next = !_showCutoffLine;
+                      setState(() => _showCutoffLine = next);
+                      ref.read(spectrogramPreferencesProvider.notifier).setShowCutoffLine(next);
+                    },
+                  ),
+                  const SizedBox(width: 6),
                   if (hasStereo) ...[
                     for (final ch in const [(0, 'L'), (1, 'R'), (-1, 'L+R')]) ...[
                       _ToolBtn(
@@ -440,7 +453,7 @@ class _StudioSpectrogramFullscreenState extends ConsumerState<_StudioSpectrogram
                   sourceFilePath: widget.sourceFilePath,
                   interactive: true,
                   crosshairEnabled: _crosshair,
-                  showCutoffLine: widget.showCutoffLine,
+                  showCutoffLine: _showCutoffLine,
                   cutoffPrefix: l10n.cutoffPrefix,
                   windowType: widget.windowType,
                   showPlaybackLine: _showPlaybackLine && isThisSongActive,

@@ -1012,4 +1012,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openHdSpectrogram => 'Open HD Spectrogram';
+
+  @override
+  String get cutoffLineChip => 'Cutoff line';
 }

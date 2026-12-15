@@ -467,5 +467,6 @@
     }
   },
   "ratingCaveatNote": "Note: this score evaluates file metadata and container format. Open the HD Spectrogram to visually verify it is not a transcoded or upsampled fake.",
-  "openHdSpectrogram": "Open HD Spectrogram"
+  "openHdSpectrogram": "Open HD Spectrogram",
+  "cutoffLineChip": "Cutoff line"
 }

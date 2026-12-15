@@ -519,6 +519,16 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
                   },
                 ),
                 const SizedBox(width: 8),
+                FilterChip(
+                  avatar: const Icon(Icons.horizontal_rule_rounded, size: 16),
+                  label: Text(l10n.cutoffLineChip),
+                  selected: _showCutoffLine,
+                  onSelected: (v) {
+                    setState(() => _showCutoffLine = v);
+                    ref.read(spectrogramPreferencesProvider.notifier).setShowCutoffLine(v);
+                  },
+                ),
+                const SizedBox(width: 8),
                 for (final cmap in SpectrogramColormap.values) ...[
                   ChoiceChip(
                     label: Text(cmap.localizedLabel(l10n)),
@@ -668,7 +678,9 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
     );
     if (mounted) {
       setState(() {
-        _showPlaybackLine = ref.read(spectrogramPreferencesProvider).showPlaybackLine;
+        final prefs = ref.read(spectrogramPreferencesProvider);
+        _showPlaybackLine = prefs.showPlaybackLine;
+        _showCutoffLine = prefs.showCutoffLine;
       });
     }
   }
