@@ -7,21 +7,21 @@
 <p align="center">
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white" />
   <img alt="Android" src="https://img.shields.io/badge/Android-API%2026%2B-3DDC84?logo=android&logoColor=white" />
-  <img alt="Spek-HD" src="https://img.shields.io/badge/Spectrogram-Spek--HD%201600x1024-8A2BE2" />
+  <img alt="HD Spectrogram" src="https://img.shields.io/badge/Spectrogram-HD%201600x1024-8A2BE2" />
   <img alt="OpenSubsonic" src="https://img.shields.io/badge/Navidrome-Subsonic%20v1.16.1-00C2A8" />
   <img alt="Languages" src="https://img.shields.io/badge/i18n-English%20%7C%20Espa%C3%B1ol-blue" />
 </p>
 
-**LossLesso-Continued** is the active continuation repository of [`LuisNafate/LossLesso`](https://github.com/LuisNafate/LossLesso). The Android application remains **LossLesso**, expanded with a **Spek 0.8.5–grade 1600x1024 FFT spectrogram engine**, **16x lossless vector zoom + on-demand Re-FFT**, **full Navidrome / OpenSubsonic streaming & untouched file audit**, a **Local folder explorer**, a **persistent background audio player**, and **itemized score explanations**.
+**LossLesso-Continued** is the active continuation repository of [`LuisNafate/LossLesso`](https://github.com/LuisNafate/LossLesso). The Android application remains **LossLesso**, expanded with a high-definition **`1600x1024` FFT spectrogram engine**, **16x lossless vector zoom + on-demand Re-FFT**, **full Navidrome / OpenSubsonic streaming & untouched file audit**, a **Local folder explorer**, a **persistent background audio player**, and **itemized score explanations**. While the spectrogram's visual layout and classic color palette are **visually inspired by Spek** for audiophile familiarity, the entire FFT engine, windowing, and rendering pipeline are built independently from scratch in Dart (no Spek engine or source code is used).
 
 ---
 
 ## Key Features
 
-- **Spek-HD Spectrogram Engine (`1600 x 1024`)**
-  - Native in-isolate **Radix-2 Cooley-Tukey FFT** supporting `Hann (Spek)` and `Blackman-Harris` windows, coherent-gain dBFS normalization, and multi-frame linear power averaging.
+- **HD Spectrogram Engine (`1600 x 1024`)**
+  - Native in-isolate **Radix-2 Cooley-Tukey FFT** written from scratch in Dart supporting `Hann` and `Blackman-Harris` windows, coherent-gain dBFS normalization, and multi-frame linear power averaging.
   - Preserves true sample rates up to **Hi-Res (88.2 / 96 / 192 kHz)** via FFmpegKit (`pcm_s24le`) and native Android `MediaCodec` fallback (`44.1 / 48 / 96 kHz` Nyquist accuracy).
-  - Authentic **Spek 0.8.5 (SoX)** color palette alongside Thermal, Violet, and Emerald themes, configurable dynamic range (`-120 dB` real floor, `-100 dB`, `-90 dB` contrast), and linear/logarithmic frequency scales.
+  - Visual style inspired by classic desktop analyzers like Spek (SoX-style default palette) alongside Thermal, Violet, and Emerald themes, configurable dynamic range (`-120 dB` real floor, `-100 dB`, `-90 dB` contrast), toggleable cutoff line, and linear/logarithmic frequency scales — using our own independent DSP and rendering engine rather than Spek's codebase.
   - Automated authenticity diagnosis (**Authentic / Possible Fake / Inconclusive**) detecting lossy MP3/AAC brickwall cutoffs (16 kHz / 18-20 kHz) vs true lossless/Hi-Res extension.
 - **16x Lossless Vector Zoom & On-Demand Re-FFT**
   - Axes, ticks, dB color bar, stream header, cutoff indicator, and Hz/dB crosshair remain razor-sharp at any magnification.
@@ -32,10 +32,10 @@
 - **Navidrome / OpenSubsonic Integration**
   - Salted MD5 token authentication (`v1.16.1`) supporting HTTP and HTTPS self-hosted servers.
   - Browse recent albums, full album grid, artists, playlists, and live catalog search.
-  - Stream in untouched **RAW** quality (`stream.view?format=raw`) or download original masters (`download.view`) with live progress percentage and instant jump to Spek-HD inspection.
+  - Stream in untouched **RAW** quality (`stream.view?format=raw`) or download original masters (`download.view`) with live progress percentage and instant jump to HD Spectrogram inspection.
 - **Local Music Explorer**
   - Optionally link any device music folder (or quick-pick `Music` / `Download`) to browse **Albums**, **Recent**, **Artists**, and **Folders** without duplicating files on disk.
-  - Play tracks directly, audit their Spek-HD spectrogram in one tap, or bookmark favorites into your Library.
+  - Play tracks directly, audit their HD Spectrogram in one tap, or bookmark favorites into your Library.
 - **Persistent Background Player & Synced Playhead**
   - Unobtrusive floating **Mini Player** across all tabs and detail views (`Play/Pause`, progress bar, seek, stop).
   - Optional translucent **synced playback line** tracking live playback position smoothly across the spectrogram.
@@ -49,8 +49,8 @@
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="screenshots/spectrogram_hd.png" alt="Fullscreen Spek-HD 1600x1024 Spectrogram" /><br />
-      <sub><b>Fullscreen Studio Spectrogram (Spek-HD 1600x1024, W:2048, F:Hann)</b></sub>
+      <img src="screenshots/spectrogram_hd.png" alt="Fullscreen HD 1600x1024 Spectrogram" /><br />
+      <sub><b>Fullscreen Studio Spectrogram (HD 1600x1024, W:2048, F:Hann)</b></sub>
     </td>
     <td align="center" width="50%">
       <img src="screenshots/spectrogram_sync.png" alt="Spectrogram with Verdict, Synced Playhead and Mini Player" /><br />
@@ -64,7 +64,7 @@
     </td>
     <td align="center" width="50%">
       <img src="screenshots/local_music.png" alt="Local Folder Music Explorer" /><br />
-      <sub><b>Local Folder Explorer (Direct Play &amp; One-Tap Spek-HD)</b></sub>
+      <sub><b>Local Folder Explorer (Direct Play &amp; One-Tap HD Spectrogram)</b></sub>
     </td>
   </tr>
   <tr>
@@ -136,7 +136,7 @@ lib/
 │   ├── navidrome/            # OpenSubsonic/Subsonic REST client, stream & download
 │   ├── player/               # Global persistent just_audio controller & vinyl player UI
 │   ├── settings/             # Theme, language, playback, FFT & credits settings
-│   └── spectrogram/          # Radix-2 FFT engine, Spek colormaps, 16x viewer & PNG export
+│   └── spectrogram/          # Radix-2 FFT engine, colormaps, 16x viewer & PNG export
 ├── l10n/                     # ARB localization dictionaries (EN & ES)
 └── shared/widgets/           # MiniPlayerBar, Artwork caches, Studio Zoom Dialog
 ```
@@ -170,4 +170,4 @@ GeneratedPluginRegistrant.registerWith(flutterEngine)
 
 - **Development & Design**:
   - [Luis Nafate](https://github.com/LuisNafate) — Original creator of [`LuisNafate/LossLesso`](https://github.com/LuisNafate/LossLesso)
-  - [BrianXDGPRO](https://github.com/BrianXDGPRO/) — Maintainer of `LossLesso-Continued` (Spek-HD FFT engine, Navidrome integration, Local Music explorer, background player & UI/UX enhancements)
+  - [BrianXDGPRO](https://github.com/BrianXDGPRO/) — Maintainer of `LossLesso-Continued` (HD FFT spectrogram engine, Navidrome integration, Local Music explorer, background player & UI/UX enhancements)
