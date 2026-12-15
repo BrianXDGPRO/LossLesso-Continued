@@ -1,6 +1,6 @@
 class DbSchema {
   static const dbName = 'losslesso.db';
-  static const dbVersion = 1;
+  static const dbVersion = 2;
 
   static const createSongs = '''
 CREATE TABLE songs (
@@ -17,10 +17,17 @@ CREATE TABLE songs (
   bitrate INTEGER,
   channels INTEGER,
   bit_depth INTEGER,
+  navidrome_id TEXT,
+  artwork_url TEXT,
   imported_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
 ''';
+
+  static const upgradeV1ToV2 = <String>[
+    'ALTER TABLE songs ADD COLUMN navidrome_id TEXT;',
+    'ALTER TABLE songs ADD COLUMN artwork_url TEXT;',
+  ];
 
   static const createAnalyses = '''
 CREATE TABLE analyses (

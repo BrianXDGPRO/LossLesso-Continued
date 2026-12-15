@@ -30,8 +30,8 @@
   "guidedSelection": "Guided selection",
   "fileCopiedToInternal": "The file is copied to the internal library for offline use.",
   "supportedFormats": "Supported formats",
-  "supportedFormatsList": "WAV, FLAC, MP3, AAC, M4A, OGG, and DSF.",
-  "recommendationFormat": "Recommendation: for real frequency spectrograms in this version, WAV PCM and DSF with high sample rate show the ultrasonic zone better.\n\nNote on .dsf format: It is 100% supported but natively slower to process because the app must interally decode to PCM on every analysis.",
+  "supportedFormatsList": "WAV, FLAC, ALAC, AIFF, WV, APE, MP3, AAC, M4A, OGG, OPUS, DSF, and DFF.",
+  "recommendationFormat": "Recommendation: for real frequency spectrograms in this version, WAV PCM and DSF with high sample rate show the ultrasonic zone better.\n\nNote on .dsf format: It is 100% supported but natively slower to process because the app must internally decode to PCM on every analysis.",
   "selectFile": "Select file",
   "whatHappensNext": "What happens next",
   "step1": "1. The file is copied to the app's internal storage.",
@@ -66,7 +66,7 @@
   "noAnalysisData": "No analysis data.",
   "technicalReviewLocal": "Technical review of the locally performed analysis.",
   "codec": "Codec",
-  "heuristic": "Heurística",
+  "heuristic": "Heuristic",
   "shareSummary": "Share summary",
   "fileMetadata": "File metadata",
   "titleLabel": "Title",
@@ -90,8 +90,8 @@
   "devAndDesign": "Development and design",
   "betaTester": "Beta tester and improvements",
   "analysisEngine": "Analysis engine",
-  "analysisEngineSubtitle": "Heuristic MVP v1, prepared for TFLite.",
-  "spectrogramSettingsSubtitle": "Real FFT for WAV PCM and approximate fallback for other formats.",
+  "analysisEngineSubtitle": "Heuristic MVP v2 with FFT spectral cutoff detection.",
+  "spectrogramSettingsSubtitle": "Real Radix-2 FFT + on-demand HD Re-FFT with lossless vector zoom.",
   "madeWithLove": "Made with love for audio lovers ❤️",
   "couldNotPlay": "Could not play:",
   "player": "Player",
@@ -99,5 +99,284 @@
   "localAudioOffline": "Local offline audio with just_audio.",
   "pause": "Pause",
   "stop": "Stop",
-  "dsfPlaybackWarning": "The DSF (DSD) format cannot be played live due to Android's native audio engine constraints, though it can still be perfectly analyzed offline."
+  "dsfPlaybackWarning": "The DSF (DSD) format cannot be played live due to Android's native audio engine constraints, though it can still be perfectly analyzed offline.",
+  "tracks": "Tracks",
+  "avgScore": "Avg score",
+  "seeAll": "See all",
+  "deleteTrackTitle": "Delete track",
+  "deleteTrackConfirm": "Delete \"{title}\" from your local library and clear its cache?",
+  "@deleteTrackConfirm": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "cancel": "Cancel",
+  "delete": "Delete",
+  "tracksImportedCount": "{count} tracks imported",
+  "@tracksImportedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "filesImportedCount": "{count} files imported",
+  "@filesImportedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "multipleFiles": "Multiple",
+  "sort": "Sort",
+  "sortRecent": "Most recent",
+  "sortTitle": "Title (A-Z)",
+  "sortScore": "Highest Score",
+  "searchLibraryHint": "Search by title, artist, or format...",
+  "filterAll": "All",
+  "noTracksMatchFilter": "No tracks match this filter.",
+  "duration": "Duration",
+  "inspectorHd": "HD Inspector",
+  "dsfConvertFailed": "Could not convert DSF file.",
+  "dsfConvertError": "Error converting DSF:",
+  "paletteClassicSpek": "Classic (Spek)",
+  "paletteThermal": "Thermal",
+  "paletteViolet": "Violet",
+  "paletteEmerald": "Emerald",
+  "recalculateFft": "Recalculate FFT",
+  "confidenceShort": "conf.",
+  "showTechEvidence": "Show technical evidence",
+  "hideTechEvidence": "Hide technical evidence",
+  "scaleLog": "Scale: Log",
+  "scaleLinear": "Scale: Linear",
+  "scaleLogShort": "Log",
+  "scaleLinearShort": "Linear",
+  "realDbLabel": "Real (-120 dB)",
+  "contrastDbLabel": "Contrast (-90 dB)",
+  "realDbShort": "Real (-120dB)",
+  "contrastDbShort": "Contrast (-90dB)",
+  "expandHd": "Expand HD",
+  "tapGraphHint": "Tap the graph to open the HD inspector (16x vector zoom + lossless Re-FFT + rotation).",
+  "cutoffPrefix": "Cutoff ~",
+  "verdictReal": "Authentic / Uncut",
+  "verdictFake": "Possible Upsample / Lossy",
+  "verdictInconclusive": "Inconclusive",
+  "diagNoPcmSummary": "Automatic analysis limited: exact PCM decoding unavailable.",
+  "diagNoPcmRealEv": "File scanned successfully, but without native PCM decoding.",
+  "diagNoPcmFakeEv": "Could not validate true frequency spectral response.",
+  "diagFakeSummary": "Sharp spectral cutoff near {cutoff}; typical pattern of lossy codec or upsample.",
+  "@diagFakeSummary": {
+    "placeholders": {
+      "cutoff": { "type": "String" }
+    }
+  },
+  "diagFakeRealEv": "Solid harmonic content in the audible mid-band.",
+  "diagFakeEv1": "Early spectral ceiling around {cutoff}.",
+  "@diagFakeEv1": {
+    "placeholders": {
+      "cutoff": { "type": "String" }
+    }
+  },
+  "diagFakeEv2": "Steep energy drop above {cutoff} (typical of re-encoded MP3/AAC).",
+  "@diagFakeEv2": {
+    "placeholders": {
+      "cutoff": { "type": "String" }
+    }
+  },
+  "diagFakeEvHiRes": "No ultrasonic activity detected in Hi-Res container.",
+  "diagRealHiResSummary": "True ultrasonic extension up to {cutoff} consistent with a Hi-Res master.",
+  "@diagRealHiResSummary": {
+    "placeholders": {
+      "cutoff": { "type": "String" }
+    }
+  },
+  "diagRealCdSummary": "Full spectrum up to {cutoff} with no lossy compression shelf.",
+  "@diagRealCdSummary": {
+    "placeholders": {
+      "cutoff": { "type": "String" }
+    }
+  },
+  "diagRealEv1": "Continuous spectral extension up to roughly {cutoff}.",
+  "@diagRealEv1": {
+    "placeholders": {
+      "cutoff": { "type": "String" }
+    }
+  },
+  "diagRealEv2": "No abrupt brickwall shelf typical of MP3 (16 kHz) or AAC (18-19 kHz).",
+  "diagRealEvHiRes": "Sustained real energy above 22 kHz.",
+  "diagRealNoCutEv": "No early artificial cutoff detected.",
+  "diagIncSummary": "Measured extension up to {cutoff}; may be a warm master or high-quality conversion.",
+  "@diagIncSummary": {
+    "placeholders": {
+      "cutoff": { "type": "String" }
+    }
+  },
+  "diagIncRealEv": "Solid energy continuity up to {cutoff}.",
+  "@diagIncRealEv": {
+    "placeholders": {
+      "cutoff": { "type": "String" }
+    }
+  },
+  "diagIncFakeEv": "Upper band near {maxFreq} shows gradual roll-off.",
+  "@diagIncFakeEv": {
+    "placeholders": {
+      "maxFreq": { "type": "String" }
+    }
+  },
+  "guideTitle": "Quick guide: Real or Fake? & dB scale",
+  "guideBody": "• Real (-120 dB): native Spek scale with zero makeup. Shows all true energy down to the noise floor.\n• -100 dB / Contrast (-90 dB): simply hide very faint background noise so hard cutoffs stand out (audio is untouched).\n• Flat shelf ~16 kHz: MP3 ~128 kbps (fake if labeled FLAC/WAV).\n• Flat shelf ~18–20 kHz: MP3 192–320 kbps or AAC.\n• Clean signal up to ~22 kHz: True CD Lossless (44.1 kHz).\n• Real activity > 22–24 kHz: Authentic Hi-Res (88.2 / 96 / 192 kHz).",
+  "pinchZoomHint": "Pinch to zoom (up to 8x) and pan",
+  "close": "Close",
+  "inspectorTooltip": "Hz / dB Inspector",
+  "rotateScreen": "Rotate screen",
+  "exportHdPng": "Export HD PNG",
+  "refreshCatalog": "Refresh catalog",
+  "configureServer": "Configure server",
+  "importedOffline": "Imported offline: {title}",
+  "@importedOffline": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "navidromeHeroTitle": "Your Navidrome server in LossLesso",
+  "navidromeHeroSubtitle": "Connect your Navidrome (Subsonic / OpenSubsonic) server to stream in raw lossless quality, download tracks untouched, and inspect their true spectrogram.",
+  "connectNavidromeBtn": "Connect Navidrome server",
+  "navidromeFeature1Title": "Direct spectral audit",
+  "navidromeFeature1Sub": "Download untouched files (download.view) and verify whether your FLAC/Hi-Res tracks are authentic.",
+  "navidromeFeature2Title": "RAW Lossless streaming",
+  "navidromeFeature2Sub": "Play albums, playlists, and search results via direct stream without altering the original bitrate.",
+  "navidromeFeature3Title": "Secure Subsonic auth",
+  "navidromeFeature3Sub": "Uses salted MD5 token authentication (v1.16.1) compatible with local HTTP or HTTPS.",
+  "navidromeSearchHint": "Search songs, albums, or artists...",
+  "tabRecent": "Recent",
+  "tabAlbums": "Albums",
+  "tabArtists": "Artists",
+  "tabPlaylists": "Playlists",
+  "noAlbumsAvailable": "No albums available on the server.",
+  "noArtistsAvailable": "No artists available.",
+  "noPlaylistsAvailable": "No playlists available.",
+  "noSearchResults": "No results found for your search.",
+  "albumsCount": "{count} albums",
+  "@albumsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "tracksCount": "{count} tracks",
+  "@tracksCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "songsCount": "{count} songs",
+  "@songsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "albumsHeader": "Albums",
+  "songsHeader": "Songs",
+  "playRawStreamTooltip": "Play (Raw Stream)",
+  "hdSpectrogramTooltip": "HD Spectrogram",
+  "importOfflineTooltip": "Import offline",
+  "retry": "Retry",
+  "navidromeNotConfigured": "Navidrome server not configured.",
+  "connectNavidromeTitle": "Connect Navidrome",
+  "serverUrlLabel": "Server URL",
+  "enterServerUrl": "Enter server URL",
+  "usernameLabel": "Username",
+  "enterUsername": "Enter username",
+  "passwordLabel": "Password",
+  "enterPassword": "Enter password",
+  "navidromeConnectHint": "Compatible with Navidrome / Subsonic / OpenSubsonic.\nOn local emulator use http://10.0.2.2:4533",
+  "authFailed": "Authentication failed.",
+  "disconnect": "Disconnect",
+  "testAndConnect": "Test & connect",
+  "repeat": "Repeat",
+  "downloadAndAnalyzeHd": "Download & analyze HD spectrogram",
+  "navidromeTrackUnavailable": "Navidrome track unavailable.",
+  "spectrogramHdTitle": "HD Spectrogram",
+  "spectrogramHdSubtitle": "Default FFT engine and rendering preferences.",
+  "colorPalette": "Color palette",
+  "logFreqScaleTitle": "Logarithmic frequency scale",
+  "logFreqScaleSubtitle": "Expands detail in bass and midrange",
+  "spectrogramCacheTitle": "Spectrogram cache",
+  "cacheUsedMb": "{mb} MB used",
+  "@cacheUsedMb": {
+    "placeholders": {
+      "mb": { "type": "String" }
+    }
+  },
+  "spectrogramCacheCleared": "Spectrogram cache cleared",
+  "clear": "Clear",
+  "navidromeServerTitle": "Navidrome Server",
+  "navidromeServerSubtitle": "OpenSubsonic / Subsonic connection for streaming and analysis.",
+  "notConnected": "Not connected",
+  "userLabel": "User: {user}",
+  "@userLabel": {
+    "placeholders": {
+      "user": { "type": "String" }
+    }
+  },
+  "tapToConfigureNavidrome": "Tap to configure URL and credentials",
+  "playbackSyncLine": "Sync line",
+  "playbackSyncLineTitle": "Synced playback line",
+  "playbackSyncLineSubtitle": "Show a translucent moving line on the spectrogram while playing",
+  "miniPlayerClose": "Stop and close player",
+  "listenTrack": "Listen",
+  "pauseTrack": "Pause",
+  "openPlayer": "Open player",
+  "analyzeHdSpectrogram": "Analyze HD spectrogram",
+  "downloadingProgress": "Downloading... {percent}%",
+  "@downloadingProgress": {
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "downloadingUntouched": "Downloading untouched audio...",
+  "downloadFailed": "Download failed",
+  "appLanguageTitle": "App language",
+  "appLanguageSubtitle": "Follow device language or choose manually",
+  "langSystem": "System",
+  "dynamicRangeTitle": "Default dynamic range",
+  "fftQualityTitle": "Spectrogram resolution",
+  "fftQualityHd": "HD Spek (1600×1024)",
+  "fftQualityFast": "Fast (960×512)",
+  "fftWindowTitle": "FFT window function",
+  "showCutoffLineTitle": "Show cutoff line",
+  "showCutoffLineSubtitle": "Display estimated upper frequency cutoff marker",
+  "playbackSettingsTitle": "Playback",
+  "playbackSettingsSubtitle": "Audio player behavior and quick skip controls.",
+  "autoPlayTitle": "Auto-play on open",
+  "autoPlaySubtitle": "Start playback immediately when opening a track",
+  "skipIntervalTitle": "Quick skip interval",
+  "localTab": "Local",
+  "localMusicHeroTitle": "Your local music in LossLesso",
+  "localMusicHeroSubtitle": "Optionally select your device's music folder to browse albums, artists, and folders just like Navidrome—with instant playback and Spek-HD spectrogram analysis.",
+  "selectMusicFolderBtn": "Select music folder",
+  "changeMusicFolderTooltip": "Change music folder",
+  "clearMusicFolderTooltip": "Unlink folder",
+  "rescanFolderTooltip": "Rescan folder",
+  "localFeature1Title": "Browse like Navidrome, 100% offline",
+  "localFeature1Sub": "Automatically groups local FLAC, WAV, MP3, ALAC, and DSD files into albums, artists, and folders.",
+  "localFeature2Title": "Play directly without copying",
+  "localFeature2Sub": "Listen straight from your storage with background playback and the mini player.",
+  "localFeature3Title": "One-tap Spek-HD audit",
+  "localFeature3Sub": "Inspect any local track's real 1600×1024 spectrogram and detect fake upsamples instantly.",
+  "localSearchHint": "Search local songs, albums, or artists...",
+  "tabFolders": "Folders",
+  "scanningLocalCount": "Scanning local audio... ({count})",
+  "@scanningLocalCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "noLocalAudioFound": "No supported audio files found in this folder.",
+  "quickFoldersLabel": "Quick folders",
+  "folderPermissionDenied": "Storage/audio permission is required to read local folders.",
+  "alreadyInLibrary": "Saved in Library",
+  "saveToLibraryTooltip": "Add to Library",
+  "addedToLibrary": "Added to Library: {title}",
+  "@addedToLibrary": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  }
 }

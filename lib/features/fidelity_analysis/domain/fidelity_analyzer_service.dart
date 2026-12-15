@@ -2,20 +2,19 @@ import 'fidelity_analysis.dart';
 import '../../library/domain/entities/song.dart';
 
 class FidelityAnalyzerService {
-  static const heuristicVersion = 'mvp-heuristic-v1';
+  static const heuristicVersion = 'mvp-heuristic-v2';
 
   FidelityAnalysis analyze({required Song song, required String analysisId}) {
     final format = song.format.toLowerCase();
     final isLossless = _isLosslessFormat(format);
+    final isDsd = format == 'dsf' || format == 'dff';
 
     final bitrateScore = _scoreBitrate(song.bitrate ?? 0);
     final sampleRateScore = _scoreSampleRate(song.sampleRate ?? 0);
-    final bitDepthScore = _scoreBitDepth(song.bitDepth ?? 0);
+    final bitDepthScore = _scoreBitDepth(song.bitDepth ?? 0, isDsd: isDsd, sampleRate: song.sampleRate ?? 0);
     final formatScore = isLossless ? 35.0 : 15.0;
 
-    final total = (formatScore + bitrateScore + sampleRateScore + bitDepthScore)
-        .clamp(0, 100)
-        .toDouble();
+    final total = (formatScore + bitrateScore + sampleRateScore + bitDepthScore).clamp(0, 100).toDouble();
 
     final label = _labelFrom(total, isLossless, format, song.bitrate ?? 0);
 
@@ -32,7 +31,15 @@ class FidelityAnalyzerService {
   }
 
   bool _isLosslessFormat(String format) =>
-      format == 'wav' || format == 'flac' || format == 'alac' || format == 'dsf' || format == 'dff';
+      format == 'wav' ||
+      format == 'flac' ||
+      format == 'alac' ||
+      format == 'dsf' ||
+      format == 'dff' ||
+      format == 'aiff' ||
+      format == 'aif' ||
+      format == 'wv' ||
+      format == 'ape';
 
   double _scoreBitrate(int bitrate) {
     if (bitrate >= 900000) return 30;
@@ -50,17 +57,18 @@ class FidelityAnalyzerService {
     return 5;
   }
 
-  double _scoreBitDepth(int bitDepth) {
+  double _scoreBitDepth(int bitDepth, {required bool isDsd, required int sampleRate}) {
+    if (isDsd && sampleRate >= 2822400) return 15;
     if (bitDepth >= 24) return 15;
     if (bitDepth >= 16) return 10;
     return 3;
   }
 
   FidelityLabel _labelFrom(double score, bool isLossless, String format, int bitrate) {
-    if (isLossless && (format == 'wav' || format == 'aiff') && score >= 85) {
+    if (isLossless && (format == 'wav' || format == 'aiff' || format == 'aif' || format == 'dsf' || format == 'dff') && score >= 85) {
       return FidelityLabel.losslessOriginal;
     }
-    if (isLossless && format == 'flac' && score >= 80) {
+    if (isLossless && (format == 'flac' || format == 'alac' || format == 'wv' || format == 'ape') && score >= 80) {
       return FidelityLabel.losslessCompressed;
     }
     if (!isLossless && bitrate >= 256000 && score >= 65) {

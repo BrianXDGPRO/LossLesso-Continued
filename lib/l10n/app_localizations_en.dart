@@ -107,11 +107,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get supportedFormats => 'Supported formats';
 
   @override
-  String get supportedFormatsList => 'WAV, FLAC, MP3, AAC, M4A, OGG, and DSF.';
+  String get supportedFormatsList =>
+      'WAV, FLAC, ALAC, AIFF, WV, APE, MP3, AAC, M4A, OGG, OPUS, DSF, and DFF.';
 
   @override
   String get recommendationFormat =>
-      'Recommendation: for real frequency spectrograms in this version, WAV PCM and DSF with high sample rate show the ultrasonic zone better.\n\nNote on .dsf format: It is 100% supported but natively slower to process because the app must interally decode to PCM on every analysis.';
+      'Recommendation: for real frequency spectrograms in this version, WAV PCM and DSF with high sample rate show the ultrasonic zone better.\n\nNote on .dsf format: It is 100% supported but natively slower to process because the app must internally decode to PCM on every analysis.';
 
   @override
   String get selectFile => 'Select file';
@@ -220,7 +221,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codec => 'Codec';
 
   @override
-  String get heuristic => 'Heurística';
+  String get heuristic => 'Heuristic';
 
   @override
   String get shareSummary => 'Share summary';
@@ -292,11 +293,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get analysisEngine => 'Analysis engine';
 
   @override
-  String get analysisEngineSubtitle => 'Heuristic MVP v1, prepared for TFLite.';
+  String get analysisEngineSubtitle =>
+      'Heuristic MVP v2 with FFT spectral cutoff detection.';
 
   @override
   String get spectrogramSettingsSubtitle =>
-      'Real FFT for WAV PCM and approximate fallback for other formats.';
+      'Real Radix-2 FFT + on-demand HD Re-FFT with lossless vector zoom.';
 
   @override
   String get madeWithLove => 'Made with love for audio lovers ❤️';
@@ -322,4 +324,593 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dsfPlaybackWarning =>
       'The DSF (DSD) format cannot be played live due to Android\'s native audio engine constraints, though it can still be perfectly analyzed offline.';
+
+  @override
+  String get tracks => 'Tracks';
+
+  @override
+  String get avgScore => 'Avg score';
+
+  @override
+  String get seeAll => 'See all';
+
+  @override
+  String get deleteTrackTitle => 'Delete track';
+
+  @override
+  String deleteTrackConfirm(String title) {
+    return 'Delete \"$title\" from your local library and clear its cache?';
+  }
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String tracksImportedCount(int count) {
+    return '$count tracks imported';
+  }
+
+  @override
+  String filesImportedCount(int count) {
+    return '$count files imported';
+  }
+
+  @override
+  String get multipleFiles => 'Multiple';
+
+  @override
+  String get sort => 'Sort';
+
+  @override
+  String get sortRecent => 'Most recent';
+
+  @override
+  String get sortTitle => 'Title (A-Z)';
+
+  @override
+  String get sortScore => 'Highest Score';
+
+  @override
+  String get searchLibraryHint => 'Search by title, artist, or format...';
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String get noTracksMatchFilter => 'No tracks match this filter.';
+
+  @override
+  String get duration => 'Duration';
+
+  @override
+  String get inspectorHd => 'HD Inspector';
+
+  @override
+  String get dsfConvertFailed => 'Could not convert DSF file.';
+
+  @override
+  String get dsfConvertError => 'Error converting DSF:';
+
+  @override
+  String get paletteClassicSpek => 'Classic (Spek)';
+
+  @override
+  String get paletteThermal => 'Thermal';
+
+  @override
+  String get paletteViolet => 'Violet';
+
+  @override
+  String get paletteEmerald => 'Emerald';
+
+  @override
+  String get recalculateFft => 'Recalculate FFT';
+
+  @override
+  String get confidenceShort => 'conf.';
+
+  @override
+  String get showTechEvidence => 'Show technical evidence';
+
+  @override
+  String get hideTechEvidence => 'Hide technical evidence';
+
+  @override
+  String get scaleLog => 'Scale: Log';
+
+  @override
+  String get scaleLinear => 'Scale: Linear';
+
+  @override
+  String get scaleLogShort => 'Log';
+
+  @override
+  String get scaleLinearShort => 'Linear';
+
+  @override
+  String get realDbLabel => 'Real (-120 dB)';
+
+  @override
+  String get contrastDbLabel => 'Contrast (-90 dB)';
+
+  @override
+  String get realDbShort => 'Real (-120dB)';
+
+  @override
+  String get contrastDbShort => 'Contrast (-90dB)';
+
+  @override
+  String get expandHd => 'Expand HD';
+
+  @override
+  String get tapGraphHint =>
+      'Tap the graph to open the HD inspector (16x vector zoom + lossless Re-FFT + rotation).';
+
+  @override
+  String get cutoffPrefix => 'Cutoff ~';
+
+  @override
+  String get verdictReal => 'Authentic / Uncut';
+
+  @override
+  String get verdictFake => 'Possible Upsample / Lossy';
+
+  @override
+  String get verdictInconclusive => 'Inconclusive';
+
+  @override
+  String get diagNoPcmSummary =>
+      'Automatic analysis limited: exact PCM decoding unavailable.';
+
+  @override
+  String get diagNoPcmRealEv =>
+      'File scanned successfully, but without native PCM decoding.';
+
+  @override
+  String get diagNoPcmFakeEv =>
+      'Could not validate true frequency spectral response.';
+
+  @override
+  String diagFakeSummary(String cutoff) {
+    return 'Sharp spectral cutoff near $cutoff; typical pattern of lossy codec or upsample.';
+  }
+
+  @override
+  String get diagFakeRealEv =>
+      'Solid harmonic content in the audible mid-band.';
+
+  @override
+  String diagFakeEv1(String cutoff) {
+    return 'Early spectral ceiling around $cutoff.';
+  }
+
+  @override
+  String diagFakeEv2(String cutoff) {
+    return 'Steep energy drop above $cutoff (typical of re-encoded MP3/AAC).';
+  }
+
+  @override
+  String get diagFakeEvHiRes =>
+      'No ultrasonic activity detected in Hi-Res container.';
+
+  @override
+  String diagRealHiResSummary(String cutoff) {
+    return 'True ultrasonic extension up to $cutoff consistent with a Hi-Res master.';
+  }
+
+  @override
+  String diagRealCdSummary(String cutoff) {
+    return 'Full spectrum up to $cutoff with no lossy compression shelf.';
+  }
+
+  @override
+  String diagRealEv1(String cutoff) {
+    return 'Continuous spectral extension up to roughly $cutoff.';
+  }
+
+  @override
+  String get diagRealEv2 =>
+      'No abrupt brickwall shelf typical of MP3 (16 kHz) or AAC (18-19 kHz).';
+
+  @override
+  String get diagRealEvHiRes => 'Sustained real energy above 22 kHz.';
+
+  @override
+  String get diagRealNoCutEv => 'No early artificial cutoff detected.';
+
+  @override
+  String diagIncSummary(String cutoff) {
+    return 'Measured extension up to $cutoff; may be a warm master or high-quality conversion.';
+  }
+
+  @override
+  String diagIncRealEv(String cutoff) {
+    return 'Solid energy continuity up to $cutoff.';
+  }
+
+  @override
+  String diagIncFakeEv(String maxFreq) {
+    return 'Upper band near $maxFreq shows gradual roll-off.';
+  }
+
+  @override
+  String get guideTitle => 'Quick guide: Real or Fake? & dB scale';
+
+  @override
+  String get guideBody =>
+      '• Real (-120 dB): native Spek scale with zero makeup. Shows all true energy down to the noise floor.\n• -100 dB / Contrast (-90 dB): simply hide very faint background noise so hard cutoffs stand out (audio is untouched).\n• Flat shelf ~16 kHz: MP3 ~128 kbps (fake if labeled FLAC/WAV).\n• Flat shelf ~18–20 kHz: MP3 192–320 kbps or AAC.\n• Clean signal up to ~22 kHz: True CD Lossless (44.1 kHz).\n• Real activity > 22–24 kHz: Authentic Hi-Res (88.2 / 96 / 192 kHz).';
+
+  @override
+  String get pinchZoomHint => 'Pinch to zoom (up to 8x) and pan';
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get inspectorTooltip => 'Hz / dB Inspector';
+
+  @override
+  String get rotateScreen => 'Rotate screen';
+
+  @override
+  String get exportHdPng => 'Export HD PNG';
+
+  @override
+  String get refreshCatalog => 'Refresh catalog';
+
+  @override
+  String get configureServer => 'Configure server';
+
+  @override
+  String importedOffline(String title) {
+    return 'Imported offline: $title';
+  }
+
+  @override
+  String get navidromeHeroTitle => 'Your Navidrome server in LossLesso';
+
+  @override
+  String get navidromeHeroSubtitle =>
+      'Connect your Navidrome (Subsonic / OpenSubsonic) server to stream in raw lossless quality, download tracks untouched, and inspect their true spectrogram.';
+
+  @override
+  String get connectNavidromeBtn => 'Connect Navidrome server';
+
+  @override
+  String get navidromeFeature1Title => 'Direct spectral audit';
+
+  @override
+  String get navidromeFeature1Sub =>
+      'Download untouched files (download.view) and verify whether your FLAC/Hi-Res tracks are authentic.';
+
+  @override
+  String get navidromeFeature2Title => 'RAW Lossless streaming';
+
+  @override
+  String get navidromeFeature2Sub =>
+      'Play albums, playlists, and search results via direct stream without altering the original bitrate.';
+
+  @override
+  String get navidromeFeature3Title => 'Secure Subsonic auth';
+
+  @override
+  String get navidromeFeature3Sub =>
+      'Uses salted MD5 token authentication (v1.16.1) compatible with local HTTP or HTTPS.';
+
+  @override
+  String get navidromeSearchHint => 'Search songs, albums, or artists...';
+
+  @override
+  String get tabRecent => 'Recent';
+
+  @override
+  String get tabAlbums => 'Albums';
+
+  @override
+  String get tabArtists => 'Artists';
+
+  @override
+  String get tabPlaylists => 'Playlists';
+
+  @override
+  String get noAlbumsAvailable => 'No albums available on the server.';
+
+  @override
+  String get noArtistsAvailable => 'No artists available.';
+
+  @override
+  String get noPlaylistsAvailable => 'No playlists available.';
+
+  @override
+  String get noSearchResults => 'No results found for your search.';
+
+  @override
+  String albumsCount(int count) {
+    return '$count albums';
+  }
+
+  @override
+  String tracksCount(int count) {
+    return '$count tracks';
+  }
+
+  @override
+  String songsCount(int count) {
+    return '$count songs';
+  }
+
+  @override
+  String get albumsHeader => 'Albums';
+
+  @override
+  String get songsHeader => 'Songs';
+
+  @override
+  String get playRawStreamTooltip => 'Play (Raw Stream)';
+
+  @override
+  String get hdSpectrogramTooltip => 'HD Spectrogram';
+
+  @override
+  String get importOfflineTooltip => 'Import offline';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get navidromeNotConfigured => 'Navidrome server not configured.';
+
+  @override
+  String get connectNavidromeTitle => 'Connect Navidrome';
+
+  @override
+  String get serverUrlLabel => 'Server URL';
+
+  @override
+  String get enterServerUrl => 'Enter server URL';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get enterUsername => 'Enter username';
+
+  @override
+  String get passwordLabel => 'Password';
+
+  @override
+  String get enterPassword => 'Enter password';
+
+  @override
+  String get navidromeConnectHint =>
+      'Compatible with Navidrome / Subsonic / OpenSubsonic.\nOn local emulator use http://10.0.2.2:4533';
+
+  @override
+  String get authFailed => 'Authentication failed.';
+
+  @override
+  String get disconnect => 'Disconnect';
+
+  @override
+  String get testAndConnect => 'Test & connect';
+
+  @override
+  String get repeat => 'Repeat';
+
+  @override
+  String get downloadAndAnalyzeHd => 'Download & analyze HD spectrogram';
+
+  @override
+  String get navidromeTrackUnavailable => 'Navidrome track unavailable.';
+
+  @override
+  String get spectrogramHdTitle => 'HD Spectrogram';
+
+  @override
+  String get spectrogramHdSubtitle =>
+      'Default FFT engine and rendering preferences.';
+
+  @override
+  String get colorPalette => 'Color palette';
+
+  @override
+  String get logFreqScaleTitle => 'Logarithmic frequency scale';
+
+  @override
+  String get logFreqScaleSubtitle => 'Expands detail in bass and midrange';
+
+  @override
+  String get spectrogramCacheTitle => 'Spectrogram cache';
+
+  @override
+  String cacheUsedMb(String mb) {
+    return '$mb MB used';
+  }
+
+  @override
+  String get spectrogramCacheCleared => 'Spectrogram cache cleared';
+
+  @override
+  String get clear => 'Clear';
+
+  @override
+  String get navidromeServerTitle => 'Navidrome Server';
+
+  @override
+  String get navidromeServerSubtitle =>
+      'OpenSubsonic / Subsonic connection for streaming and analysis.';
+
+  @override
+  String get notConnected => 'Not connected';
+
+  @override
+  String userLabel(String user) {
+    return 'User: $user';
+  }
+
+  @override
+  String get tapToConfigureNavidrome => 'Tap to configure URL and credentials';
+
+  @override
+  String get playbackSyncLine => 'Sync line';
+
+  @override
+  String get playbackSyncLineTitle => 'Synced playback line';
+
+  @override
+  String get playbackSyncLineSubtitle =>
+      'Show a translucent moving line on the spectrogram while playing';
+
+  @override
+  String get miniPlayerClose => 'Stop and close player';
+
+  @override
+  String get listenTrack => 'Listen';
+
+  @override
+  String get pauseTrack => 'Pause';
+
+  @override
+  String get openPlayer => 'Open player';
+
+  @override
+  String get analyzeHdSpectrogram => 'Analyze HD spectrogram';
+
+  @override
+  String downloadingProgress(int percent) {
+    return 'Downloading... $percent%';
+  }
+
+  @override
+  String get downloadingUntouched => 'Downloading untouched audio...';
+
+  @override
+  String get downloadFailed => 'Download failed';
+
+  @override
+  String get appLanguageTitle => 'App language';
+
+  @override
+  String get appLanguageSubtitle => 'Follow device language or choose manually';
+
+  @override
+  String get langSystem => 'System';
+
+  @override
+  String get dynamicRangeTitle => 'Default dynamic range';
+
+  @override
+  String get fftQualityTitle => 'Spectrogram resolution';
+
+  @override
+  String get fftQualityHd => 'HD Spek (1600×1024)';
+
+  @override
+  String get fftQualityFast => 'Fast (960×512)';
+
+  @override
+  String get fftWindowTitle => 'FFT window function';
+
+  @override
+  String get showCutoffLineTitle => 'Show cutoff line';
+
+  @override
+  String get showCutoffLineSubtitle =>
+      'Display estimated upper frequency cutoff marker';
+
+  @override
+  String get playbackSettingsTitle => 'Playback';
+
+  @override
+  String get playbackSettingsSubtitle =>
+      'Audio player behavior and quick skip controls.';
+
+  @override
+  String get autoPlayTitle => 'Auto-play on open';
+
+  @override
+  String get autoPlaySubtitle =>
+      'Start playback immediately when opening a track';
+
+  @override
+  String get skipIntervalTitle => 'Quick skip interval';
+
+  @override
+  String get localTab => 'Local';
+
+  @override
+  String get localMusicHeroTitle => 'Your local music in LossLesso';
+
+  @override
+  String get localMusicHeroSubtitle =>
+      'Optionally select your device\'s music folder to browse albums, artists, and folders just like Navidrome—with instant playback and Spek-HD spectrogram analysis.';
+
+  @override
+  String get selectMusicFolderBtn => 'Select music folder';
+
+  @override
+  String get changeMusicFolderTooltip => 'Change music folder';
+
+  @override
+  String get clearMusicFolderTooltip => 'Unlink folder';
+
+  @override
+  String get rescanFolderTooltip => 'Rescan folder';
+
+  @override
+  String get localFeature1Title => 'Browse like Navidrome, 100% offline';
+
+  @override
+  String get localFeature1Sub =>
+      'Automatically groups local FLAC, WAV, MP3, ALAC, and DSD files into albums, artists, and folders.';
+
+  @override
+  String get localFeature2Title => 'Play directly without copying';
+
+  @override
+  String get localFeature2Sub =>
+      'Listen straight from your storage with background playback and the mini player.';
+
+  @override
+  String get localFeature3Title => 'One-tap Spek-HD audit';
+
+  @override
+  String get localFeature3Sub =>
+      'Inspect any local track\'s real 1600×1024 spectrogram and detect fake upsamples instantly.';
+
+  @override
+  String get localSearchHint => 'Search local songs, albums, or artists...';
+
+  @override
+  String get tabFolders => 'Folders';
+
+  @override
+  String scanningLocalCount(int count) {
+    return 'Scanning local audio... ($count)';
+  }
+
+  @override
+  String get noLocalAudioFound =>
+      'No supported audio files found in this folder.';
+
+  @override
+  String get quickFoldersLabel => 'Quick folders';
+
+  @override
+  String get folderPermissionDenied =>
+      'Storage/audio permission is required to read local folders.';
+
+  @override
+  String get alreadyInLibrary => 'Saved in Library';
+
+  @override
+  String get saveToLibraryTooltip => 'Add to Library';
+
+  @override
+  String addedToLibrary(String title) {
+    return 'Added to Library: $title';
+  }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:losslesso/l10n/app_localizations.dart';
+import '../core/preferences/app_preferences_provider.dart';
 import '../core/routing/app_router.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_provider.dart';
@@ -12,6 +13,7 @@ class LosslessoApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeType = ref.watch(themeProvider);
+    final appPrefs = ref.watch(appPreferencesProvider);
     
     ThemeData activeTheme;
     switch (themeType) {
@@ -25,7 +27,6 @@ class LosslessoApp extends ConsumerWidget {
         activeTheme = AppTheme.oled();
         break;
       case AppThemeType.dark:
-      default:
         activeTheme = AppTheme.dark();
         break;
     }
@@ -33,7 +34,9 @@ class LosslessoApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'LOSSLESSO',
       theme: activeTheme,
+      locale: appPrefs.languageMode == AppLanguageMode.system ? null : Locale(appPrefs.languageMode.key),
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const _StrictScrollBehavior(),
       routerConfig: AppRouter.router,
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -51,5 +54,19 @@ class LosslessoApp extends ConsumerWidget {
         return const Locale('en');
       },
     );
+  }
+}
+
+class _StrictScrollBehavior extends MaterialScrollBehavior {
+  const _StrictScrollBehavior();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) {
+    return child;
+  }
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    return const ClampingScrollPhysics();
   }
 }

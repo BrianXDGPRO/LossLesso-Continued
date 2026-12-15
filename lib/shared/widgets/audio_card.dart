@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:losslesso/l10n/app_localizations.dart';
 import '../../features/fidelity_analysis/domain/fidelity_analysis.dart';
 import '../../features/library/domain/entities/song.dart';
 import 'song_artwork.dart';
@@ -19,68 +20,110 @@ class AudioCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
     final bitrateKbps = ((song.bitrate ?? 0) / 1000).round();
+    final srKhz = song.sampleRate != null ? '${(song.sampleRate! / 1000).toStringAsFixed(1)} kHz' : null;
+    final tierColor = song.isHiRes
+        ? const Color(0xFFFFB300)
+        : song.isLossless
+            ? cs.primary
+            : cs.secondary;
 
     return Card(
       clipBehavior: Clip.antiAlias,
+      margin: EdgeInsets.zero,
       child: InkWell(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                Theme.of(context).colorScheme.surface.withValues(alpha: 0.98),
-                Theme.of(context).colorScheme.surface.withValues(alpha: 0.82),
-              ],
-            ),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(14)),
-                child: SongArtwork(song: song, size: 46, borderRadius: 14),
-              ),
-              const SizedBox(width: 14),
+              SongArtwork(song: song, size: 52, borderRadius: 12),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${song.format.toUpperCase()} • $bitrateKbps kbps',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                          ),
+                        ),
+                        if (song.isNavidrome)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Icon(Icons.cloud_done_outlined, size: 14, color: cs.primary),
+                          ),
+                      ],
+                    ),
+                    if (song.artist != null && song.artist!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        song.artist!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.72)),
+                      ),
+                    ],
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: tierColor.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            song.isHiRes ? 'HI-RES ${song.format.toUpperCase()}' : song.format.toUpperCase(),
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: tierColor),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            [
+                              if (srKhz != null) srKhz,
+                              if (bitrateKbps > 0) '$bitrateKbps kbps',
+                            ].join(' • '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11.5, color: cs.onSurface.withValues(alpha: 0.65)),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   if (analysis != null)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                        color: cs.primary.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         '${analysis!.fidelityScore.toStringAsFixed(0)}/100',
-                        style: TextStyle(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: cs.primary),
                       ),
                     ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   IconButton(
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
                     onPressed: onDelete,
-                    tooltip: 'Eliminar',
+                    tooltip: l10n.delete,
                     visualDensity: VisualDensity.compact,
                     constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                     padding: EdgeInsets.zero,

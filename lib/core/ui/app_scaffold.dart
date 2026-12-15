@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../shared/widgets/app_bottom_nav.dart';
+import '../../shared/widgets/mini_player_bar.dart';
 
 class AppScaffold extends StatelessWidget {
   const AppScaffold({
@@ -11,6 +12,7 @@ class AppScaffold extends StatelessWidget {
     this.fab,
     this.showBack = true,
     this.bottomNavIndex,
+    this.showMiniPlayer = false,
   });
 
   final String title;
@@ -19,6 +21,7 @@ class AppScaffold extends StatelessWidget {
   final Widget? fab;
   final bool showBack;
   final int? bottomNavIndex;
+  final bool showMiniPlayer;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +35,9 @@ class AppScaffold extends StatelessWidget {
         actions: actions,
       ),
       floatingActionButton: fab,
-      bottomNavigationBar: bottomNavIndex != null ? AppBottomNav(currentIndex: bottomNavIndex!) : null,
+      bottomNavigationBar: bottomNavIndex != null
+          ? AppBottomNav(currentIndex: bottomNavIndex!)
+          : (showMiniPlayer ? const SafeArea(top: false, child: MiniPlayerBar()) : null),
       body: SafeArea(child: body),
     );
   }

@@ -17,6 +17,8 @@ class SongModel extends Song {
     super.bitrate,
     super.channels,
     super.bitDepth,
+    super.navidromeId,
+    super.artworkUrl,
   });
 
   factory SongModel.fromMap(Map<String, Object?> map) {
@@ -34,6 +36,8 @@ class SongModel extends Song {
       bitrate: map['bitrate'] as int?,
       channels: map['channels'] as int?,
       bitDepth: map['bit_depth'] as int?,
+      navidromeId: map['navidrome_id'] as String?,
+      artworkUrl: map['artwork_url'] as String?,
       importedAt: DateTime.fromMillisecondsSinceEpoch(map['imported_at'] as int),
       updatedAt: DateTime.fromMillisecondsSinceEpoch(map['updated_at'] as int),
     );
@@ -54,6 +58,8 @@ class SongModel extends Song {
       'bitrate': bitrate,
       'channels': channels,
       'bit_depth': bitDepth,
+      'navidrome_id': navidromeId,
+      'artwork_url': artworkUrl,
       'imported_at': importedAt.millisecondsSinceEpoch,
       'updated_at': updatedAt.millisecondsSinceEpoch,
     };
@@ -74,6 +80,8 @@ class SongModel extends Song {
       bitrate: song.bitrate,
       channels: song.channels,
       bitDepth: song.bitDepth,
+      navidromeId: song.navidromeId,
+      artworkUrl: song.artworkUrl,
       importedAt: song.importedAt,
       updatedAt: song.updatedAt,
     );

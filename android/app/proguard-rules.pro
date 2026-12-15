@@ -29,6 +29,7 @@
 
 # Audiotags
 -keep class com.nickaknudson.audiotags.** { *; }
+-keep class com.erikas.audiotags.** { *; }
 
 -dontwarn dev.flutter.plugins.**
 -dontwarn com.google.android.play.core.**

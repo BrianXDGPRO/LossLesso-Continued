@@ -1,24 +1,27 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:losslesso/l10n/app_localizations.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:uuid/uuid.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:uuid/uuid.dart';
+
 import '../../../../core/di/providers.dart';
 import '../../../../core/ui/app_scaffold.dart';
-import '../../../../shared/widgets/premium_section_header.dart';
-import '../../../../shared/widgets/premium_section_header.dart';
 import '../../../../shared/widgets/spectrogram_zoom_dialog.dart';
-import '../../../library/domain/entities/spectrogram_cache.dart';
 import '../../../library/domain/entities/song.dart';
+import '../../../library/domain/entities/spectrogram_cache.dart';
 import '../../../library/presentation/providers/library_controller.dart';
+import '../../../player/presentation/providers/global_player_provider.dart';
+import '../../domain/fft_engine.dart';
 import '../../domain/spectrogram_service.dart';
-import 'package:losslesso/l10n/app_localizations.dart';
+import '../spectrogram_colormap.dart';
+import '../spectrogram_export.dart';
+import '../spectrogram_preferences_provider.dart';
+import '../widgets/interactive_spectrogram_view.dart';
 
 class SpectrogramPage extends ConsumerStatefulWidget {
   const SpectrogramPage({super.key, required this.songId});
@@ -30,80 +33,106 @@ class SpectrogramPage extends ConsumerStatefulWidget {
 }
 
 class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
-  static const _snapshotWidth = 980;
-  static const _snapshotHeight = 420;
-
-  List<List<List<double>>>? _channels;
+  SpectrogramResult? _result;
   Song? _song;
-  String? _description;
-  String? _feedback;
-  String? _shortSummary;
-  List<String> _realEvidence = const [];
-  List<String> _fakeEvidence = const [];
-  int? _maxFrequencyHz;
-  int? _estimatedCutoffHz;
-  double? _confidence;
-  AuthenticityVerdict? _autoVerdict;
   String? _error;
   String? _cachedImagePath;
+  String? _analysisSourcePath;
+
+  int _channelMode = 0; // 0 = L, 1 = R, -1 = L+R
+  late SpectrogramColormap _colormap;
+  late double _minDb;
+  late bool _logFreqScale;
+  late bool _showPlaybackLine;
+  late bool _showCutoffLine;
+  late FftWindowType _windowType;
+  bool _showEvidence = false;
+  bool _exporting = false;
 
   @override
   void initState() {
     super.initState();
+    final prefs = ref.read(spectrogramPreferencesProvider);
+    _colormap = prefs.colormap;
+    _minDb = prefs.minDb;
+    _logFreqScale = prefs.logFreqScale;
+    _showPlaybackLine = prefs.showPlaybackLine;
+    _showCutoffLine = prefs.showCutoffLine;
+    _windowType = prefs.windowType;
     _load();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceRegenerate = false}) async {
     try {
       final state = ref.read(libraryControllerProvider);
-      var song = state.songs.where((s) => s.id == widget.songId).first;
       final repo = ref.read(songRepositoryProvider);
-      final existingCache = await repo.getSpectrogramCacheBySongId(song.id);
+      Song? song = state.songs.where((s) => s.id == widget.songId).firstOrNull;
+      song ??= await repo.getSongById(widget.songId);
 
-      SpectrogramResult? result;
-      if (existingCache?.matrixJson != null && existingCache!.matrixJson!.isNotEmpty) {
-        result = _deserializeSpectrogramResult(existingCache.matrixJson!);
+      if (song == null) {
+        if (mounted) {
+          setState(() => _error = AppLocalizations.of(context)!.songNotFound);
+        }
+        return;
       }
+
+      final existingCache = forceRegenerate ? null : await repo.getSpectrogramCacheBySongId(song.id);
+      SpectrogramResult? result;
+      int existingPngVersion = 1;
+      if (existingCache?.matrixJson != null && existingCache!.matrixJson!.isNotEmpty) {
+        try {
+          final meta = jsonDecode(existingCache.matrixJson!) as Map<String, dynamic>;
+          existingPngVersion = (meta['pngVersion'] as num?)?.toInt() ?? 1;
+        } catch (_) {}
+        result = await _deserializeSpectrogramResult(existingCache.matrixJson!);
+      }
+
+      final rebuiltFromAudio = result == null;
+      final forceRebuild = forceRegenerate || rebuiltFromAudio;
+      final forcePngRebuild = forceRebuild || existingPngVersion < 2;
 
       final dsfTempWav = ref.read(dsfTempWavProvider(song.id));
       final pathToAnalyze = dsfTempWav ?? song.filePath;
+      _analysisSourcePath = pathToAnalyze;
 
-      result ??= await ref
-          .read(spectrogramServiceProvider)
-          .generateMatrix(pathToAnalyze, preferredSampleRate: song.sampleRate);
+      final prefs = ref.read(spectrogramPreferencesProvider);
+      result ??= await ref.read(spectrogramServiceProvider).generateMatrix(
+            pathToAnalyze,
+            preferredSampleRate: song.sampleRate,
+            timeColumns: prefs.hdResolution ? SpectrogramService.defaultTimeColumns : 960,
+            freqRows: prefs.hdResolution ? SpectrogramService.defaultFreqRows : 512,
+            windowType: prefs.windowType,
+          );
+
       final resolved = result;
 
-      // Corrige metadatos de canciones antiguas importadas con sample-rate fallback inexacto.
+      // Update inaccurate fallback metadata if real sampleRate/duration were discovered
       if (resolved.sampleRate != null && resolved.sampleRate! > 0 && song.sampleRate != resolved.sampleRate) {
-        song = Song(
-          id: song.id,
-          title: song.title,
-          artist: song.artist,
-          album: song.album,
-          filePath: song.filePath,
-          fileName: song.fileName,
-          format: song.format,
-          fileSize: song.fileSize,
-          importedAt: song.importedAt,
-          updatedAt: DateTime.now(),
-          durationMs: song.durationMs,
+        song = song.copyWith(
           sampleRate: resolved.sampleRate,
-          bitrate: song.bitrate,
-          channels: song.channels,
-          bitDepth: song.bitDepth,
+          durationMs: song.durationMs ?? (resolved.durationSeconds * 1000).round(),
+          updatedAt: DateTime.now(),
         );
         await repo.upsertSong(song);
+        ref.read(libraryControllerProvider.notifier).load();
       }
 
-      final durationSeconds = ((song.durationMs ?? 60000) / 1000).clamp(1, 24 * 3600).toDouble();
-      final firstHeader = _buildSpekHeaderFromSong(song, 0);
+      final appDir = await getApplicationDocumentsDirectory();
+      final spectrogramDir = Directory(p.join(appDir.path, 'spectrograms'));
+      if (!await spectrogramDir.exists()) {
+        await spectrogramDir.create(recursive: true);
+      }
+
+      final specBinaryPath = p.join(spectrogramDir.path, '${song.id}.spec');
+      if (forceRebuild || !await File(specBinaryPath).exists()) {
+        await File(specBinaryPath).writeAsBytes(resolved.encodeBinaryGzip(), flush: true);
+      }
+
       final pngPath = await _ensureSpectrogramPng(
         song: song,
-        matrix: resolved.channelMatrices.first,
-        maxFrequencyHz: resolved.maxFrequencyHz,
-        durationSeconds: durationSeconds,
-        streamHeader: firstHeader,
-        currentPath: existingCache?.cachePath,
+        result: resolved,
+        currentPath: forcePngRebuild ? null : existingCache?.cachePath,
+        spectrogramDir: spectrogramDir,
       );
 
       await repo.saveSpectrogramCache(
@@ -112,24 +141,19 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
           songId: song.id,
           generatedAt: DateTime.now(),
           cachePath: pngPath,
-          matrixJson: _serializeSpectrogramResult(resolved),
+          matrixJson: _serializeMetadata(resolved, specBinaryPath),
         ),
       );
+      ref.invalidate(spectrogramCacheProvider(song.id));
 
       if (mounted) {
         setState(() {
           _song = song;
+          _result = resolved;
           _cachedImagePath = pngPath;
-          _channels = resolved.channelMatrices;
-          _description = resolved.description;
-          _feedback = resolved.feedback;
-          _shortSummary = resolved.shortSummary;
-          _maxFrequencyHz = resolved.maxFrequencyHz;
-          _estimatedCutoffHz = resolved.estimatedCutoffHz;
-          _confidence = resolved.confidence;
-          _autoVerdict = resolved.autoVerdict;
-          _realEvidence = resolved.realEvidence;
-          _fakeEvidence = resolved.fakeEvidence;
+          if (resolved.channelMatrices.length < 2 && _channelMode == 1) {
+            _channelMode = 0;
+          }
         });
       }
     } catch (e) {
@@ -142,16 +166,21 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
     }
   }
 
-  String _serializeSpectrogramResult(SpectrogramResult result) {
+  String _serializeMetadata(SpectrogramResult result, String specBinaryPath) {
     return jsonEncode({
-      'channelMatrices': result.channelMatrices,
+      'formatVersion': 3,
+      'pngVersion': 2,
+      'specBinaryPath': specBinaryPath,
+      'rows': result.rows,
+      'cols': result.cols,
       'isRealFrequency': result.isRealFrequency,
       'description': result.description,
       'sampleRate': result.sampleRate,
       'maxFrequencyHz': result.maxFrequencyHz,
+      'durationSeconds': result.durationSeconds,
       'feedback': result.feedback,
       'estimatedCutoffHz': result.estimatedCutoffHz,
-      'autoVerdict': result.autoVerdict.name,
+      'autoVerdict': result.autoVerdict.key,
       'confidence': result.confidence,
       'shortSummary': result.shortSummary,
       'realEvidence': result.realEvidence,
@@ -159,746 +188,676 @@ class _SpectrogramPageState extends ConsumerState<SpectrogramPage> {
     });
   }
 
-  SpectrogramResult? _deserializeSpectrogramResult(String raw) {
+  Future<SpectrogramResult?> _deserializeSpectrogramResult(String raw) async {
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
-      final channelMatricesRaw = map['channelMatrices'] as List<dynamic>;
-      final channelMatrices = channelMatricesRaw
-          .map((channel) => (channel as List<dynamic>)
-              .map((row) => (row as List<dynamic>).map((v) => (v as num).toDouble()).toList())
-              .toList())
-          .toList();
+      if (map['formatVersion'] == 3) {
+        final specPath = map['specBinaryPath'] as String?;
+        final rows = map['rows'] as int?;
+        final cols = map['cols'] as int?;
+        if (specPath == null || rows == null || cols == null) return null;
+        final file = File(specPath);
+        if (!await file.exists()) return null;
+        final gzipped = await file.readAsBytes();
+        final channels = SpectrogramResult.decodeBinaryChannels(gzipped, rows, cols);
+        if (channels == null || channels.isEmpty) return null;
 
-      final verdictName = (map['autoVerdict'] as String?) ?? AuthenticityVerdict.inconclusive.name;
-      final verdict = AuthenticityVerdict.values.firstWhere(
-        (v) => v.name == verdictName,
-        orElse: () => AuthenticityVerdict.inconclusive,
-      );
-
-      return SpectrogramResult(
-        channelMatrices: channelMatrices,
-        isRealFrequency: map['isRealFrequency'] as bool? ?? false,
-        description: map['description'] as String? ?? 'Espectrograma cargado desde cache local.',
-        sampleRate: map['sampleRate'] as int?,
-        maxFrequencyHz: map['maxFrequencyHz'] as int? ?? 22050,
-        feedback: map['feedback'] as String? ?? '',
-        estimatedCutoffHz: map['estimatedCutoffHz'] as int? ?? 0,
-        autoVerdict: verdict,
-        confidence: (map['confidence'] as num?)?.toDouble() ?? 0.0,
-        shortSummary: map['shortSummary'] as String? ?? '',
-        realEvidence: ((map['realEvidence'] as List<dynamic>?) ?? const <dynamic>[]).map((e) => e.toString()).toList(),
-        fakeEvidence: ((map['fakeEvidence'] as List<dynamic>?) ?? const <dynamic>[]).map((e) => e.toString()).toList(),
-      );
+        return SpectrogramResult(
+          channelMatrices: channels,
+          rows: rows,
+          cols: cols,
+          isRealFrequency: map['isRealFrequency'] as bool? ?? false,
+          description: map['description'] as String? ?? 'Espectrograma cargado desde caché local.',
+          sampleRate: map['sampleRate'] as int?,
+          maxFrequencyHz: map['maxFrequencyHz'] as int? ?? 22050,
+          durationSeconds: (map['durationSeconds'] as num?)?.toDouble() ?? 60.0,
+          feedback: map['feedback'] as String? ?? '',
+          estimatedCutoffHz: map['estimatedCutoffHz'] as int? ?? 0,
+          autoVerdict: AuthenticityVerdict.fromKey(map['autoVerdict'] as String?),
+          confidence: (map['confidence'] as num?)?.toDouble() ?? 0.0,
+          shortSummary: map['shortSummary'] as String? ?? '',
+          realEvidence: ((map['realEvidence'] as List<dynamic>?) ?? const []).map((e) => e.toString()).toList(),
+          fakeEvidence: ((map['fakeEvidence'] as List<dynamic>?) ?? const []).map((e) => e.toString()).toList(),
+        );
+      }
+      // Legacy v1 caches are rebuilt at full resolution automatically.
+      return null;
     } catch (_) {
       return null;
     }
   }
 
-  String _buildSpekHeaderFromSong(Song song, int index) {
-    final sampleRate = song.sampleRate ?? 44100;
-    final bitDepth = song.bitDepth ?? 16;
-    final channels = song.channels ?? 2;
-    final side = channels > 1 ? 'L+R' : 'Mono';
-    final sampleRateKhz = (sampleRate / 1000).toStringAsFixed(1);
-    return 'Stream ${index + 1} ($side) Audio, $sampleRateKhz kHz, $bitDepth bit, $channels ch';
-  }
-
   Future<String?> _ensureSpectrogramPng({
     required Song song,
-    required List<List<double>> matrix,
-    required int maxFrequencyHz,
-    required double durationSeconds,
-    required String streamHeader,
+    required SpectrogramResult result,
     required String? currentPath,
+    required Directory spectrogramDir,
   }) async {
     if (currentPath != null && currentPath.isNotEmpty && await File(currentPath).exists()) {
       return currentPath;
     }
-
-    final appDir = await getApplicationDocumentsDirectory();
-    final spectrogramDir = Directory(p.join(appDir.path, 'spectrograms'));
-    if (!await spectrogramDir.exists()) {
-      await spectrogramDir.create(recursive: true);
-    }
-
     final safeTitle = song.title.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     final filePath = p.join(spectrogramDir.path, '${safeTitle}_${song.id}.png');
-    final pngBytes = await _SpectrogramSnapshotStore.renderPngBytes(
-      matrix: matrix,
-      maxFrequencyHz: maxFrequencyHz,
-      durationSeconds: durationSeconds,
-      streamHeader: streamHeader,
-      width: _snapshotWidth,
-      height: _snapshotHeight,
+    final pngBytes = await SpectrogramPngExporter.renderPngBytes(
+      result: result,
+      channelMode: 0,
+      colormap: _colormap,
+      minDb: _minDb,
+      logFreqScale: _logFreqScale,
+      streamHeader: _buildSpekHeader(song, 0),
+      width: 1600,
+      height: 800,
     );
-
     if (pngBytes.isEmpty) return null;
     await File(filePath).writeAsBytes(pngBytes, flush: true);
     return filePath;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final panelHeight = (size.height * 0.30).clamp(280.0, 380.0);
-    final l10n = AppLocalizations.of(context)!;
-
-    return AppScaffold(
-      title: l10n.spectrogram,
-      actions: [
-        if (_cachedImagePath != null)
-          IconButton(
-            icon: const Icon(Icons.share),
-            tooltip: l10n.downloadTooltip,
-            onPressed: () {
-              Share.shareXFiles([XFile(_cachedImagePath!)], text: '${l10n.spectrogramOf} ${_song?.title ?? l10n.unknownTrack}');
-            },
-          ),
-      ],
-      body: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-        ),
-        child: _error != null
-            ? Center(child: Text(_error!))
-            : _channels == null
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: 16),
-                        Text(l10n.waitProcessTakesTime, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7))),
-                      ],
-                    ),
-                  )
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-
-                        if (_description != null) ...[
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(_description!, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7))),
-                                  if (_maxFrequencyHz != null) ...[
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      '${l10n.maxScale} ${_formatFrequency(_maxFrequencyHz!)} • ${l10n.estimatedCutoff} ${_formatFrequency(_estimatedCutoffHz ?? 0)}',
-                                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54)),
-                                    ),
-                                  ],
-                                  if (_shortSummary != null) ...[
-                                    const SizedBox(height: 6),
-                                    Text(_shortSummary!, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7))),
-                                  ],
-                                  if (_feedback != null) ...[
-                                    const SizedBox(height: 6),
-                                    Text(_feedback!, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6))),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-
-                        const _ColorMeaningCard(),
-                        const SizedBox(height: 16),
-                        _SpectrogramPanel(
-                          height: panelHeight,
-                          title: 'Channel 1',
-                          streamLabel: _buildStreamLabel(0),
-                          streamHeader: _buildSpekHeader(0),
-                          durationSeconds: ((_song?.durationMs ?? 60000) / 1000).clamp(1, 24 * 3600).toDouble(),
-                          matrix: _channels!.first,
-                          maxFrequencyHz: _maxFrequencyHz ?? 20000,
-                          onTap: () => _openZoom(context, title: 'Channel 1', streamLabel: _buildStreamLabel(0), matrix: _channels!.first),
-                        ),
-                        const SizedBox(height: 14),
-                        _SpectrogramPanel(
-                          height: panelHeight,
-                          title: _channels!.length > 1 ? 'Channel 2' : 'Channel 1',
-                          streamLabel: _buildStreamLabel(_channels!.length > 1 ? 1 : 0),
-                          streamHeader: _buildSpekHeader(_channels!.length > 1 ? 1 : 0),
-                          durationSeconds: ((_song?.durationMs ?? 60000) / 1000).clamp(1, 24 * 3600).toDouble(),
-                          matrix: _channels!.length > 1 ? _channels![1] : _channels!.first,
-                          maxFrequencyHz: _maxFrequencyHz ?? 20000,
-                          onTap: () => _openZoom(
-                            context,
-                            title: _channels!.length > 1 ? 'Channel 2' : 'Channel 1',
-                            streamLabel: _buildStreamLabel(_channels!.length > 1 ? 1 : 0),
-                            matrix: _channels!.length > 1 ? _channels![1] : _channels!.first,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-      ),
-    );
-  }
-
-  Future<void> _openZoom(
-    BuildContext context, {
-    required String title,
-    required String streamLabel,
-    required List<List<double>> matrix,
-  }) async {
-    final maxFrequencyHz = _maxFrequencyHz ?? 20000;
-    final durationSeconds = ((_song?.durationMs ?? 60000) / 1000).clamp(1, 24 * 3600).toDouble();
-    final streamHeader = _buildSpekHeader(title.contains('2') ? 1 : 0);
-
-    await SpectrogramZoomDialog.show(
-      context,
-      title: title,
-      streamLabel: streamLabel,
-      child: _SpectrogramSnapshotView(
-        matrix: matrix,
-        maxFrequencyHz: maxFrequencyHz,
-        durationSeconds: durationSeconds,
-        streamHeader: streamHeader,
-        width: 2000,
-        height: 1400,
-      ),
-    );
-  }
-
-  String _buildStreamLabel(int index) {
-    final song = _song;
-    if (song == null) return 'Stream ${index + 1}';
-    final sr = song.sampleRate ?? (_maxFrequencyHz != null ? (_maxFrequencyHz! * 2) : 44100);
-    final bitrate = ((song.bitrate ?? 0) / 1000).round();
-    final channels = song.channels ?? 2;
-    final format = song.format.toUpperCase();
-    return 'Stream ${index + 1}/$channels • $format • ${bitrate > 0 ? '$bitrate kbps' : 'sin bitrate'} • $sr Hz';
-  }
-
-  String _buildSpekHeader(int index) {
-    final song = _song;
-    if (song == null) {
-      return 'Stream ${index + 1} (L+R) Audio, 44.1 kHz, 16 bit, 2 ch';
+  Future<void> _exportAndShareHighRes() async {
+    if (_result == null || _song == null || _exporting) return;
+    setState(() => _exporting = true);
+    try {
+      final pngBytes = await SpectrogramPngExporter.renderPngBytes(
+        result: _result!,
+        channelMode: _channelMode,
+        colormap: _colormap,
+        minDb: _minDb,
+        logFreqScale: _logFreqScale,
+        streamHeader: _buildSpekHeader(_song!, _channelMode),
+        width: 2400,
+        height: 1200,
+      );
+      if (pngBytes.isNotEmpty) {
+        final tempDir = await getTemporaryDirectory();
+        final safeTitle = _song!.title.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+        final outFile = File(p.join(tempDir.path, '${safeTitle}_HD_spectrogram.png'));
+        await outFile.writeAsBytes(pngBytes, flush: true);
+        await Share.shareXFiles([XFile(outFile.path)], text: 'Spectrogram HD - ${_song!.title}');
+      } else if (_cachedImagePath != null) {
+        await Share.shareXFiles([XFile(_cachedImagePath!)], text: 'Spectrogram - ${_song!.title}');
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
+  }
+
+  String _buildStreamLabel(int chMode) {
+    final song = _song;
+    if (song == null) return 'Audio Stream';
+    final sr = song.sampleRate ?? (_result != null ? _result!.maxFrequencyHz * 2 : 44100);
+    final bitrate = ((song.bitrate ?? 0) / 1000).round();
+    final chText = chMode == -1 ? 'L+R' : (chMode == 1 ? 'Ch 2 (R)' : 'Ch 1 (L)');
+    final format = song.format.toUpperCase();
+    return '$chText • $format • ${bitrate > 0 ? '$bitrate kbps' : 'PCM'} • ${(sr / 1000).toStringAsFixed(1)} kHz';
+  }
+
+  String _buildSpekHeader(Song song, int chMode) {
     final sampleRate = song.sampleRate ?? 44100;
     final bitDepth = song.bitDepth ?? 16;
     final channels = song.channels ?? 2;
-    final side = channels > 1 ? 'L+R' : 'Mono';
+    final side = chMode == -1 ? 'L+R' : (chMode == 1 ? 'R' : (channels > 1 ? 'L' : 'Mono'));
     final sampleRateKhz = (sampleRate / 1000).toStringAsFixed(1);
-    return 'Stream ${index + 1} ($side) Audio, $sampleRateKhz kHz, $bitDepth bit, $channels ch';
+    final winName = _windowType == FftWindowType.hann ? 'Hann' : 'Blackman-Harris';
+    return '${song.title} ($side) • $sampleRateKhz kHz, $bitDepth-bit, $channels ch • W:2048, F:$winName';
   }
-}
-
-
-
-class _ColorMeaningCard extends StatelessWidget {
-  const _ColorMeaningCard();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.colorMeaningTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 10),
-            Container(
-              height: 14,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF0000FF),
-                    Color(0xFF00CCFF),
-                    Color(0xFF00FF00),
-                    Color(0xFFFFFF00),
-                    Color(0xFFFF6600),
-                    Color(0xFFFF0000),
-                  ],
-                ),
+    final size = MediaQuery.sizeOf(context);
+    final panelHeight = (size.height * 0.50).clamp(320.0, 540.0);
+
+    return AppScaffold(
+      title: l10n.spectrogram,
+      showMiniPlayer: true,
+      actions: [
+        if (_result != null)
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: l10n.recalculateFft,
+            onPressed: () {
+              setState(() {
+                _result = null;
+                _error = null;
+              });
+              _load(forceRegenerate: true);
+            },
+          ),
+        if (_result != null)
+          IconButton(
+            icon: _exporting
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.share_rounded),
+            tooltip: l10n.downloadTooltip,
+            onPressed: _exportAndShareHighRes,
+          ),
+      ],
+      body: _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(_error!, textAlign: TextAlign.center),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              l10n.colorMeaningText,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), height: 1.25),
-            ),
-          ],
-        ),
-      ),
+            )
+          : _result == null
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 16),
+                      Text(
+                        l10n.waitProcessTakesTime,
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
+                      ),
+                    ],
+                  ),
+                )
+              : _buildBody(context, l10n, panelHeight),
     );
   }
-}
 
-class _SpectrogramPanel extends StatelessWidget {
-  const _SpectrogramPanel({
-    required this.height,
-    required this.title,
-    required this.streamLabel,
-    required this.streamHeader,
-    required this.durationSeconds,
-    required this.matrix,
-    required this.maxFrequencyHz,
-    required this.onTap,
-  });
+  Widget _buildBody(BuildContext context, AppLocalizations l10n, double panelHeight) {
+    final res = _result!;
+    final hasStereo = res.channelMatrices.length > 1;
+    final verdictColor = _verdictColor(context, res.autoVerdict);
+    final verdictTitle = _verdictTitle(l10n, res.autoVerdict);
+    final diag = _localizedDiagnosis(l10n, res);
+    final playerState = ref.watch(globalPlayerProvider);
+    final playerCtrl = ref.read(globalPlayerProvider.notifier);
+    final isThisSongActive = _song != null && playerState.currentTrack?.matchesSong(_song!) == true;
+    final isThisSongPlaying = isThisSongActive && playerState.isPlaying;
 
-  final double height;
-  final String title;
-  final String streamLabel;
-  final String streamHeader;
-  final double durationSeconds;
-  final List<List<double>> matrix;
-  final int maxFrequencyHz;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        margin: EdgeInsets.zero,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            color: const Color(0xFF05070B),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Verdict Banner Card
+          Card(
             child: Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: verdictColor.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: verdictColor.withValues(alpha: 0.5)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(title, style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
-                            const SizedBox(height: 2),
-                            Text(streamLabel, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                            Icon(_verdictIcon(res.autoVerdict), size: 15, color: verdictColor),
+                            const SizedBox(width: 6),
+                            Text(
+                              verdictTitle,
+                              style: TextStyle(color: verdictColor, fontWeight: FontWeight.w800, fontSize: 12),
+                            ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.zoom_in, color: Colors.white54, size: 18),
+                      const Spacer(),
+                      Text(
+                        '${(res.confidence * 100).round()}% ${l10n.confidenceShort}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: RepaintBoundary(
-                      child: _SpectrogramSnapshotView(
-                        matrix: matrix,
-                        maxFrequencyHz: maxFrequencyHz,
-                        durationSeconds: durationSeconds,
-                        streamHeader: streamHeader,
-                        width: 980,
-                        height: 420,
+                  const SizedBox(height: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: res.confidence.clamp(0.05, 1.0),
+                      minHeight: 5,
+                      color: verdictColor,
+                      backgroundColor: verdictColor.withValues(alpha: 0.15),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    diag.summary,
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      _MetaPill(label: l10n.maxScale, value: _formatFrequency(res.maxFrequencyHz)),
+                      _MetaPill(label: l10n.estimatedCutoff, value: _formatFrequency(res.estimatedCutoffHz)),
+                      _MetaPill(label: 'FFT', value: '${res.cols}×${res.rows}'),
+                    ],
+                  ),
+                  if (diag.realEvidence.isNotEmpty || diag.fakeEvidence.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: () => setState(() => _showEvidence = !_showEvidence),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _showEvidence ? Icons.expand_less : Icons.expand_more,
+                              size: 18,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _showEvidence ? l10n.hideTechEvidence : l10n.showTechEvidence,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                    ),
+                    if (_showEvidence) ...[
+                      const SizedBox(height: 4),
+                      for (final ev in diag.realEvidence)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Text('✓ $ev', style: TextStyle(fontSize: 12, color: Colors.greenAccent.shade400)),
+                        ),
+                      for (final ev in diag.fakeEvidence)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 3),
+                          child: Text('• $ev', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.72))),
+                        ),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          // Studio Display Controls
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                if (hasStereo) ...[
+                  SegmentedButton<int>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('L')),
+                      ButtonSegment(value: 1, label: Text('R')),
+                      ButtonSegment(value: -1, label: Text('L+R')),
+                    ],
+                    selected: {_channelMode},
+                    onSelectionChanged: (sel) => setState(() => _channelMode = sel.first),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                ChoiceChip(
+                  label: Text(_logFreqScale ? l10n.scaleLog : l10n.scaleLinear),
+                  selected: _logFreqScale,
+                  onSelected: (v) => setState(() => _logFreqScale = v),
+                ),
+                const SizedBox(width: 8),
+                FilterChip(
+                  avatar: const Icon(Icons.linear_scale_rounded, size: 16),
+                  label: Text(l10n.playbackSyncLine),
+                  selected: _showPlaybackLine,
+                  onSelected: (v) {
+                    setState(() => _showPlaybackLine = v);
+                    ref.read(spectrogramPreferencesProvider.notifier).setShowPlaybackLine(v);
+                  },
+                ),
+                const SizedBox(width: 8),
+                for (final cmap in SpectrogramColormap.values) ...[
+                  ChoiceChip(
+                    label: Text(cmap.localizedLabel(l10n)),
+                    selected: _colormap == cmap,
+                    onSelected: (_) => setState(() => _colormap = cmap),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                for (final db in [
+                  (-120.0, l10n.realDbLabel),
+                  (-100.0, '-100 dB'),
+                  (-90.0, l10n.contrastDbLabel),
+                ]) ...[
+                  ChoiceChip(
+                    label: Text(db.$2),
+                    selected: _minDb == db.$1,
+                    onSelected: (_) => setState(() => _minDb = db.$1),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          // Main Interactive Vector-Crisp Spectrogram Panel
+          Card(
+            clipBehavior: Clip.antiAlias,
+            margin: EdgeInsets.zero,
+            child: Container(
+              color: const Color(0xFF04060A),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 8, 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _song?.title ?? 'Spectrogram',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5),
+                              ),
+                              Text(
+                                _buildStreamLabel(_channelMode),
+                                style: const TextStyle(color: Colors.white54, fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (_song != null)
+                          IconButton(
+                            onPressed: () {
+                              if (isThisSongActive) {
+                                playerCtrl.togglePlayPause();
+                              } else {
+                                playerCtrl.loadLocalSong(_song!, autoPlay: true);
+                              }
+                            },
+                            icon: Icon(
+                              isThisSongPlaying
+                                  ? Icons.pause_circle_filled_rounded
+                                  : Icons.play_circle_filled_rounded,
+                              color: isThisSongPlaying ? const Color(0xFF00E5C3) : Colors.white70,
+                              size: 26,
+                            ),
+                            tooltip: isThisSongPlaying ? l10n.pauseTrack : l10n.listenTrack,
+                          ),
+                        FilledButton.tonalIcon(
+                          onPressed: () => _openStudioFullscreen(context),
+                          icon: const Icon(Icons.fullscreen_rounded, size: 18),
+                          label: Text(l10n.expandHd),
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(
+                    height: panelHeight,
+                    width: double.infinity,
+                    child: InteractiveSpectrogramView(
+                      result: res,
+                      channelMode: _channelMode,
+                      colormap: _colormap,
+                      minDb: _minDb,
+                      logFreqScale: _logFreqScale,
+                      streamHeader: _buildSpekHeader(_song!, _channelMode),
+                      sourceFilePath: _analysisSourcePath,
+                      interactive: false,
+                      showCutoffLine: _showCutoffLine,
+                      cutoffPrefix: l10n.cutoffPrefix,
+                      windowType: _windowType,
+                      showPlaybackLine: _showPlaybackLine && isThisSongActive,
+                      playbackPositionListenable: playerCtrl.smoothPosition,
+                      playbackDurationSeconds: isThisSongActive && playerState.durationSeconds > 0
+                          ? playerState.durationSeconds
+                          : res.durationSeconds,
+                      onTapPreview: () => _openStudioFullscreen(context),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+                    child: Text(
+                      l10n.tapGraphHint,
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 11),
                     ),
                   ),
                 ],
               ),
             ),
           ),
+
+          const SizedBox(height: 12),
+          _ColorMeaningCard(colormap: _colormap),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openStudioFullscreen(BuildContext context) async {
+    if (_result == null || _song == null) return;
+    await SpectrogramZoomDialog.showStudio(
+      context,
+      title: _song!.title,
+      streamLabel: _buildStreamLabel(_channelMode),
+      streamHeader: _buildSpekHeader(_song!, _channelMode),
+      result: _result!,
+      initialChannelMode: _channelMode,
+      initialColormap: _colormap,
+      initialMinDb: _minDb,
+      initialLogFreqScale: _logFreqScale,
+      initialShowPlaybackLine: _showPlaybackLine,
+      showCutoffLine: _showCutoffLine,
+      windowType: _windowType,
+      song: _song,
+      sourceFilePath: _analysisSourcePath,
+      onExportPng: _exportAndShareHighRes,
+    );
+    if (mounted) {
+      setState(() {
+        _showPlaybackLine = ref.read(spectrogramPreferencesProvider).showPlaybackLine;
+      });
+    }
+  }
+
+  Color _verdictColor(BuildContext context, AuthenticityVerdict v) {
+    switch (v) {
+      case AuthenticityVerdict.real:
+        return const Color(0xFF00D68F);
+      case AuthenticityVerdict.fake:
+        return Theme.of(context).colorScheme.error;
+      case AuthenticityVerdict.inconclusive:
+        return Colors.amberAccent.shade400;
+    }
+  }
+
+  IconData _verdictIcon(AuthenticityVerdict v) {
+    switch (v) {
+      case AuthenticityVerdict.real:
+        return Icons.verified_rounded;
+      case AuthenticityVerdict.fake:
+        return Icons.warning_amber_rounded;
+      case AuthenticityVerdict.inconclusive:
+        return Icons.help_outline_rounded;
+    }
+  }
+
+  String _verdictTitle(AppLocalizations l10n, AuthenticityVerdict v) {
+    switch (v) {
+      case AuthenticityVerdict.real:
+        return l10n.verdictReal;
+      case AuthenticityVerdict.fake:
+        return l10n.verdictFake;
+      case AuthenticityVerdict.inconclusive:
+        return l10n.verdictInconclusive;
+    }
+  }
+
+  ({String summary, List<String> realEvidence, List<String> fakeEvidence}) _localizedDiagnosis(
+    AppLocalizations l10n,
+    SpectrogramResult res,
+  ) {
+    if (!res.isRealFrequency) {
+      return (
+        summary: l10n.diagNoPcmSummary,
+        realEvidence: [l10n.diagNoPcmRealEv],
+        fakeEvidence: [l10n.diagNoPcmFakeEv],
+      );
+    }
+    final cutoffText = _formatFrequency(res.estimatedCutoffHz);
+    final maxFreqText = _formatFrequency(res.maxFrequencyHz);
+    switch (res.autoVerdict) {
+      case AuthenticityVerdict.fake:
+        return (
+          summary: l10n.diagFakeSummary(cutoffText),
+          realEvidence: [l10n.diagFakeRealEv],
+          fakeEvidence: [
+            l10n.diagFakeEv1(cutoffText),
+            l10n.diagFakeEv2(cutoffText),
+            if (res.maxFrequencyHz > 24000) l10n.diagFakeEvHiRes,
+          ],
+        );
+      case AuthenticityVerdict.real:
+        return (
+          summary: res.maxFrequencyHz > 24000
+              ? l10n.diagRealHiResSummary(cutoffText)
+              : l10n.diagRealCdSummary(cutoffText),
+          realEvidence: [
+            l10n.diagRealEv1(cutoffText),
+            l10n.diagRealEv2,
+            if (res.maxFrequencyHz > 24000) l10n.diagRealEvHiRes,
+          ],
+          fakeEvidence: [l10n.diagRealNoCutEv],
+        );
+      case AuthenticityVerdict.inconclusive:
+        return (
+          summary: l10n.diagIncSummary(cutoffText),
+          realEvidence: [l10n.diagIncRealEv(cutoffText)],
+          fakeEvidence: [l10n.diagIncFakeEv(maxFreqText)],
+        );
+    }
+  }
+}
+
+class _MetaPill extends StatelessWidget {
+  const _MetaPill({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        '$label $value',
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85),
         ),
       ),
     );
   }
 }
-class _VerticalSpectrogramPainter extends CustomPainter {
-  static final Expando<ui.Picture> _pictureCache = Expando<ui.Picture>('spekPlotPicture');
 
-  _VerticalSpectrogramPainter(
-    this.matrix,
-    this.maxFrequencyHz, {
-    required this.durationSeconds,
-    required this.streamHeader,
-  }) {
-    _loadOrBuildPicture();
-  }
-
-  final List<List<double>> matrix;
-  final int maxFrequencyHz;
-  final double durationSeconds;
-  final String streamHeader;
-  late ui.Picture _plotPicture;
-  late int _plotRows;
-  late int _plotCols;
-
-  void _loadOrBuildPicture() {
-    final cached = _pictureCache[matrix];
-    if (cached != null) {
-      _plotRows = matrix.length;
-      _plotCols = matrix.first.length;
-      _plotPicture = cached;
-      return;
-    }
-
-    _plotRows = matrix.length;
-    _plotCols = matrix.first.length;
-    final recorder = ui.PictureRecorder();
-    final c = Canvas(recorder);
-    final w = _plotCols.toDouble();
-    final h = _plotRows.toDouble();
-
-    c.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0xFF000000));
-
-    final corePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final glowPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    for (int col = 0; col < _plotCols; col++) {
-      final x = col + 0.5;
-      for (int row = 0; row < _plotRows; row++) {
-        final amp = _smoothValue(row, col).clamp(0.0, 1.0);
-        if (amp < 0.035) continue;
-
-        final y = row.toDouble();
-        final halfLen = (0.25 + (amp * 0.95)).clamp(0.25, 1.35);
-        final color = _frequencyColor(amp);
-
-        glowPaint
-          ..strokeWidth = 0.95
-          ..color = color.withValues(alpha: (0.18 + amp * 0.34).clamp(0.0, 1.0));
-        c.drawLine(Offset(x, y - halfLen), Offset(x, y + halfLen), glowPaint);
-
-        corePaint
-          ..strokeWidth = 0.62
-          ..color = color.withValues(alpha: (0.28 + amp * 0.62).clamp(0.0, 1.0));
-        c.drawLine(Offset(x, y - (halfLen * 0.85)), Offset(x, y + (halfLen * 0.85)), corePaint);
-      }
-    }
-
-    _plotPicture = recorder.endRecording();
-    _pictureCache[matrix] = _plotPicture;
-  }
+class _ColorMeaningCard extends StatefulWidget {
+  const _ColorMeaningCard({required this.colormap});
+  final SpectrogramColormap colormap;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    const leftPad = 64.0;
-    const rightPad = 74.0;
-    const topPad = 30.0;
-    const bottomPad = 30.0;
-
-    final plotWidth = size.width - leftPad - rightPad;
-    final plotHeight = size.height - topPad - bottomPad;
-
-    canvas.save();
-    canvas.translate(leftPad, topPad);
-
-    // Pure black background (Spek style)
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, plotWidth, plotHeight),
-      Paint()..color = const Color(0xFF000000),
-    );
-
-    final gridPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.10)
-      ..strokeWidth = 0.5;
-
-    int step = 5000;
-    if (maxFrequencyHz >= 48000) step = 10000;
-    if (maxFrequencyHz >= 96000) step = 20000;
-
-    final freqTicks = <int>[];
-    for (int hz = 0; hz < maxFrequencyHz; hz += step) {
-      freqTicks.add(hz);
-    }
-    freqTicks.add(maxFrequencyHz);
-
-    // Horizontal grid (frequency markers)
-    for (final freq in freqTicks) {
-      final y = plotHeight - (freq / maxFrequencyHz) * plotHeight;
-      canvas.drawLine(Offset(0, y), Offset(plotWidth, y), gridPaint);
-    }
-
-    // Vertical grid (time markers)
-    for (int i = 0; i <= 4; i++) {
-      final x = plotWidth * i / 4;
-      canvas.drawLine(Offset(x, 0), Offset(x, plotHeight), gridPaint);
-    }
-
-    // Draw pre-rendered spectrogram snapshot (optimized, capture-like)
-    canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 0, plotWidth, plotHeight));
-    canvas.scale(plotWidth / _plotCols, plotHeight / _plotRows);
-    canvas.drawPicture(_plotPicture);
-    canvas.restore();
-
-    final axisStyle = const TextStyle(color: Colors.white70, fontSize: 13);
-    for (final freq in freqTicks) {
-      final y = plotHeight - (freq / maxFrequencyHz) * plotHeight;
-      _drawLabel(canvas, Offset(-10, y - 6), _formatFrequency(freq), axisStyle, alignRight: true);
-    }
-
-    const timeTickCount = 6;
-    for (int i = 0; i <= timeTickCount; i++) {
-      final x = plotWidth * (i / timeTickCount);
-      final sec = (durationSeconds * (i / timeTickCount)).round();
-      _drawLabel(canvas, Offset(x - 8, plotHeight + 4), _formatTime(sec), axisStyle);
-    }
-
-    _drawLabel(
-      canvas,
-      Offset(plotWidth / 2, -22),
-      streamHeader,
-      const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
-      center: true,
-    );
-
-    _drawDbScale(canvas, plotWidth, plotHeight);
-
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _VerticalSpectrogramPainter oldDelegate) {
-    return oldDelegate.matrix != matrix ||
-        oldDelegate.maxFrequencyHz != maxFrequencyHz ||
-        oldDelegate.durationSeconds != durationSeconds ||
-        oldDelegate.streamHeader != streamHeader;
-  }
-
-  double _smoothValue(int row, int col) {
-    final current = matrix[row][col];
-    final left = col > 0 ? matrix[row][col - 1] : current;
-    final right = col < matrix[row].length - 1 ? matrix[row][col + 1] : current;
-    final up = row > 0 ? matrix[row - 1][col] : current;
-    final down = row < matrix.length - 1 ? matrix[row + 1][col] : current;
-    return (current * 0.50) + (left * 0.15) + (right * 0.15) + (up * 0.10) + (down * 0.10);
-  }
-
-  Color _frequencyColor(double amplitude) {
-    final t = amplitude.clamp(0.0, 1.0);
-    final level = (t * 0.6625).clamp(0.0, 0.6625);
-
-    double r = 0.0;
-    double g = 0.0;
-    double b = 0.0;
-
-    if (level < 0.15) {
-      r = (0.15 - level) / (0.15 + 0.075);
-      g = 0.0;
-      b = 1.0;
-    } else if (level < 0.275) {
-      r = 0.0;
-      g = (level - 0.15) / (0.275 - 0.15);
-      b = 1.0;
-    } else if (level < 0.325) {
-      r = 0.0;
-      g = 1.0;
-      b = (0.325 - level) / (0.325 - 0.275);
-    } else if (level < 0.5) {
-      r = (level - 0.325) / (0.5 - 0.325);
-      g = 1.0;
-      b = 0.0;
-    } else if (level <= 0.6625) {
-      r = 1.0;
-      g = (0.6625 - level) / (0.6625 - 0.5);
-      b = 0.0;
-    }
-
-    double cf = 1.0;
-    if (level < 0.1) {
-      cf = level / 0.1;
-    }
-
-    final rr = ((r * cf) * 255.0).round().clamp(0, 255);
-    final gg = ((g * cf) * 255.0).round().clamp(0, 255);
-    final bb = ((b * cf) * 255.0).round().clamp(0, 255);
-    return Color.fromARGB(255, rr, gg, bb);
-  }
-
-  void _drawDbScale(Canvas canvas, double plotWidth, double plotHeight) {
-    const barX = 14.0;
-    const barW = 14.0;
-    final rect = Rect.fromLTWH(plotWidth + barX, 0, barW, plotHeight);
-    final gradient = const LinearGradient(
-      begin: Alignment.bottomCenter,
-      end: Alignment.topCenter,
-      colors: [
-        Color(0xFF000000),
-        Color(0xFF1a0054),
-        Color(0xFF0033ff),
-        Color(0xFF00ccff),
-        Color(0xFF00ff00),
-        Color(0xFFffff00),
-        Color(0xFFff6600),
-        Color(0xFFff0000),
-        Color(0xFFffffff),
-      ],
-      stops: [0.0, 0.15, 0.25, 0.35, 0.45, 0.55, 0.70, 0.85, 1.0],
-    );
-    canvas.drawRect(rect, Paint()..shader = gradient.createShader(rect));
-    canvas.drawRect(rect, Paint()..style = PaintingStyle.stroke..strokeWidth = 0.6..color = Colors.white38);
-
-    final dbStyle = const TextStyle(color: Colors.white70, fontSize: 11);
-    for (int db = 0; db >= -120; db -= 20) {
-      final t = (db + 120) / 120;
-      final y = plotHeight - (t * plotHeight);
-      canvas.drawLine(Offset(plotWidth + barX + barW + 2, y), Offset(plotWidth + barX + barW + 6, y), Paint()..color = Colors.white60..strokeWidth = 0.6);
-      _drawLabel(canvas, Offset(plotWidth + barX + barW + 8, y - 5), '$db dB', dbStyle);
-    }
-  }
-
-  void _drawLabel(
-    Canvas canvas,
-    Offset offset,
-    String text,
-    TextStyle style, {
-    bool alignRight = false,
-    bool center = false,
-  }) {
-    final span = TextSpan(text: text, style: style);
-    final painter = TextPainter(text: span, textDirection: TextDirection.ltr);
-    painter.layout();
-    final dx = center ? offset.dx - (painter.width / 2) : (alignRight ? offset.dx - painter.width : offset.dx);
-    painter.paint(canvas, Offset(dx, offset.dy));
-  }
-
-  String _formatFrequency(int hz) {
-    if (hz >= 1000) return '${(hz / 1000).toStringAsFixed(0)} kHz';
-    return '$hz Hz';
-  }
-
-  String _formatTime(int totalSeconds) {
-    final minutes = totalSeconds ~/ 60;
-    final seconds = totalSeconds % 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
-  }
+  State<_ColorMeaningCard> createState() => _ColorMeaningCardState();
 }
 
-class _SpectrogramSnapshotView extends StatelessWidget {
-  const _SpectrogramSnapshotView({
-    required this.matrix,
-    required this.maxFrequencyHz,
-    required this.durationSeconds,
-    required this.streamHeader,
-    required this.width,
-    required this.height,
-  });
-
-  final List<List<double>> matrix;
-  final int maxFrequencyHz;
-  final double durationSeconds;
-  final String streamHeader;
-  final int width;
-  final int height;
+class _ColorMeaningCardState extends State<_ColorMeaningCard> {
+  bool _showGuide = true;
 
   @override
   Widget build(BuildContext context) {
-    final future = _SpectrogramSnapshotStore.getOrCreate(
-      matrix: matrix,
-      maxFrequencyHz: maxFrequencyHz,
-      durationSeconds: durationSeconds,
-      streamHeader: streamHeader,
-      width: width,
-      height: height,
+    final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.colorMeaningTitle, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+            const SizedBox(height: 8),
+            Container(
+              height: 12,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(6),
+                gradient: LinearGradient(
+                  colors: SpectrogramColorEngine.gradientColors(widget.colormap),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.colorMeaningText,
+              style: TextStyle(
+                fontSize: 12,
+                color: cs.onSurface.withValues(alpha: 0.72),
+                height: 1.3,
+              ),
+            ),
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: () => setState(() => _showGuide = !_showGuide),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(Icons.help_outline_rounded, size: 16, color: cs.primary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        l10n.guideTitle,
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: cs.primary),
+                      ),
+                    ),
+                    Icon(
+                      _showGuide ? Icons.expand_less : Icons.expand_more,
+                      size: 18,
+                      color: cs.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_showGuide) ...[
+              const SizedBox(height: 6),
+              Text(
+                l10n.guideBody,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: cs.onSurface.withValues(alpha: 0.78),
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
-
-    return FutureBuilder<ui.Image>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.hasData) {
-          return RawImage(
-            image: snapshot.data,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.none,
-          );
-        }
-        return const Center(
-          child: SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _SpectrogramSnapshotStore {
-  static final Map<String, Future<ui.Image>> _cache = <String, Future<ui.Image>>{};
-
-  static Future<ui.Image> getOrCreate({
-    required List<List<double>> matrix,
-    required int maxFrequencyHz,
-    required double durationSeconds,
-    required String streamHeader,
-    required int width,
-    required int height,
-  }) {
-    final key = '${identityHashCode(matrix)}|$maxFrequencyHz|${durationSeconds.round()}|$width|$height|$streamHeader';
-    final existing = _cache[key];
-    if (existing != null) return existing;
-
-    final future = _render(
-      matrix: matrix,
-      maxFrequencyHz: maxFrequencyHz,
-      durationSeconds: durationSeconds,
-      streamHeader: streamHeader,
-      width: width,
-      height: height,
-    );
-    _cache[key] = future;
-
-    if (_cache.length > 24) {
-      _cache.remove(_cache.keys.first);
-    }
-
-    return future;
-  }
-
-  static Future<ui.Image> _render({
-    required List<List<double>> matrix,
-    required int maxFrequencyHz,
-    required double durationSeconds,
-    required String streamHeader,
-    required int width,
-    required int height,
-  }) async {
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final painter = _VerticalSpectrogramPainter(
-      matrix,
-      maxFrequencyHz,
-      durationSeconds: durationSeconds,
-      streamHeader: streamHeader,
-    );
-    painter.paint(canvas, Size(width.toDouble(), height.toDouble()));
-    final picture = recorder.endRecording();
-    return picture.toImage(width, height);
-  }
-
-  static Future<Uint8List> renderPngBytes({
-    required List<List<double>> matrix,
-    required int maxFrequencyHz,
-    required double durationSeconds,
-    required String streamHeader,
-    required int width,
-    required int height,
-  }) async {
-    final image = await _render(
-      matrix: matrix,
-      maxFrequencyHz: maxFrequencyHz,
-      durationSeconds: durationSeconds,
-      streamHeader: streamHeader,
-      width: width,
-      height: height,
-    );
-
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (data == null) return Uint8List(0);
-    return data.buffer.asUint8List();
   }
 }
 

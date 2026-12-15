@@ -1,128 +1,171 @@
 # LOSSLESSO
 
-LOSSLESSO es una app Flutter para analisis de audio offline enfocada en fidelidad, revision visual y comparacion rapida de archivos locales. Esta pensada para Android y trabaja sin depender de servicios en la nube.
-
-## Caracteristicas
-
-- Importacion local de audio con copia a la biblioteca interna.
-- Analisis heuristico de fidelidad con clasificacion y score.
-- Espectrograma vertical con zoom, escalado alto y diagnostico explicativo.
-- Historial local de analisis y canciones escaneadas en el inicio.
-- Reproduccion offline y comparticion de resultados.
-- Soporte para formatos comunes y lectura extendida de archivos hi-res segun metadata disponible.
-- Internacionalización (i18n) con soporte para idioma nativo (Español) e Inglés como fallback automático guiado por el OS.
-- Iconos adaptativos con soporte Material You (Android 13+).
-
-## Capturas
-### 📸 Capturas de Pantalla
-
 <p align="center">
-  <img src="screenshots/home.png" width="250" />
-  <img src="screenshots/espectrograma.png" width="250" />
-  <img src="screenshots/espectrograma2.png" width="250" />
+  <strong>Audiophile Offline &amp; Navidrome Audio Fidelity Analyzer for Android</strong>
 </p>
 
+<p align="center">
+  <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.50%2B-02569B?logo=flutter&logoColor=white" />
+  <img alt="Android" src="https://img.shields.io/badge/Android-API%2026%2B-3DDC84?logo=android&logoColor=white" />
+  <img alt="Spek-HD" src="https://img.shields.io/badge/Spectrogram-Spek--HD%201600x1024-8A2BE2" />
+  <img alt="OpenSubsonic" src="https://img.shields.io/badge/Navidrome-Subsonic%20v1.16.1-00C2A8" />
+  <img alt="Languages" src="https://img.shields.io/badge/i18n-English%20%7C%20Espa%C3%B1ol-blue" />
+</p>
 
-## Requisitos
+**LOSSLESSO** is a high-precision Flutter audio inspection, playback, and library app for Android—forked from [`LuisNafate/LossLesso`](https://github.com/LuisNafate/LossLesso) and enhanced with a **Spek 0.8.5–grade 1600×1024 FFT spectrogram engine**, **16× lossless vector zoom + on-demand Re-FFT**, **full Navidrome / OpenSubsonic streaming & untouched file audit**, a **Local folder explorer**, and a **persistent background audio player**.
 
-- Flutter 3.41 o superior.
-- Android 8.0 o superior recomendado.
-- Un dispositivo fisico o emulador Android para pruebas.
+---
 
-## Instalacion
+## ✨ Key Features
+
+- **Spek-HD Spectrogram Engine (`1600 × 1024`)**
+  - Native in-isolate **Radix-2 Cooley-Tukey FFT** supporting `Hann (Spek)` and `Blackman-Harris` windows, coherent-gain dBFS normalization, and multi-frame linear power averaging.
+  - Preserves true sample rates up to **Hi-Res (88.2 / 96 / 192 kHz)** via FFmpegKit (`pcm_s24le`) and native Android `MediaCodec` fallback (`44.1 / 48 / 96 kHz` Nyquist accuracy).
+  - Authentic **Spek 0.8.5 (SoX)** color palette alongside Thermal, Violet, and Emerald themes, configurable dynamic range (`-120 dB` real floor, `-100 dB`, `-90 dB` contrast), and linear/logarithmic frequency scales.
+  - Automated authenticity diagnosis (**Authentic / Possible Fake / Inconclusive**) detecting lossy MP3/AAC brickwall cutoffs (16 kHz / 18–20 kHz) vs true lossless/Hi-Res extension.
+- **16× Lossless Vector Zoom & On-Demand Re-FFT**
+  - Axes, ticks, dB color bar, stream header, cutoff indicator, and Hz/dB crosshair remain razor-sharp at any magnification.
+  - Deep zoom automatically triggers a **4096-pt HD Re-FFT** strictly inside the visible time/frequency viewport.
+  - Export clean **2400 × 1200 HD PNGs** for sharing or offline archiving.
+- **Navidrome / OpenSubsonic Integration**
+  - Salted MD5 token authentication (`v1.16.1`) supporting HTTP & HTTPS self-hosted servers.
+  - Browse recent albums, full album grid, artists, playlists, and live catalog search.
+  - Stream in untouched **RAW** quality (`stream.view?format=raw`) or download original masters (`download.view`) with live progress percentage and instant jump to Spek-HD inspection.
+- **Local Music Explorer**
+  - Optionally link any device music folder (or quick-pick `Music` / `Download`) to browse **Albums**, **Recent**, **Artists**, and **Folders** without duplicating files on disk.
+  - Play tracks directly, audit their Spek-HD spectrogram in one tap, or bookmark favorites into your Library.
+- **Persistent Background Player & Synced Playhead**
+  - Unobtrusive floating **Mini Player** across all tabs and detail views (`Play/Pause`, progress bar, seek, stop).
+  - Optional translucent **synced playback line** tracking live playback position smoothly across the spectrogram.
+- **Responsive Tablet & Phone UI + Bilingual EN/ES**
+  - Adaptive multi-column album grids, fullscreen landscape studio inspector, 4 visual themes (Dark, Light, Banana, OLED), customizable skip intervals (`5s/10s/15s/30s`), and automatic or manual English/Spanish localization.
+
+---
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/spectrogram_hd.png" alt="Fullscreen Spek-HD 1600x1024 Spectrogram" /><br />
+      <sub><b>Fullscreen Studio Spectrogram (Spek-HD 1600×1024, W:2048, F:Hann)</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/spectrogram_sync.png" alt="Spectrogram with Verdict, Synced Playhead & Mini Player" /><br />
+      <sub><b>Authenticity Diagnosis, Synced Playhead &amp; Persistent Mini Player</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/navidrome.png" alt="Navidrome Catalog Grid" /><br />
+      <sub><b>Navidrome / OpenSubsonic Responsive Album Grid</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/local_music.png" alt="Local Folder Music Explorer" /><br />
+      <sub><b>Local Folder Explorer (Direct Play &amp; One-Tap Spek-HD)</b></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="screenshots/player.png" alt="Audio Player with Live Navidrome Download Progress" /><br />
+      <sub><b>RAW Stream Player &amp; Live Untouched Download Progress</b></sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="screenshots/preferences.png" alt="Themes, Language, Playback & FFT Preferences" /><br />
+      <sub><b>Themes, Language, Playback &amp; FFT Engine Preferences</b></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 🛠️ Requirements & Build
+
+- **Flutter**: `3.41+` (tested on Flutter `3.50.3`)
+- **Java / Gradle**: Temurin JDK `17` or `21` (Gradle `9.5.0`, AGP `9.3.1`, Android API `36`)
+- **Target**: Android 8.0+ (API 26+)
 
 ```bash
+# Install dependencies & generate localizations
 flutter pub get
-```
+flutter gen-l10n
 
-## Ejecucion
+# Static analysis & unit/widget tests
+flutter analyze
+flutter test
 
-```bash
+# Run on connected Android device or emulator
 flutter run
-```
 
-Si quieres compilar el APK de produccion:
-
-```bash
+# Build production APKs
 flutter build apk --release --split-per-abi
 ```
 
-Los APKs generados quedan en:
+Generated split APKs are output to:
 
 ```text
 build/app/outputs/flutter-apk/
 ├── app-armeabi-v7a-release.apk
-├── app-arm64-v8a-release.apk     ← (la mayoría de teléfonos modernos)
+├── app-arm64-v8a-release.apk
 └── app-x86_64-release.apk
 ```
 
-## Estructura
+---
 
-- `lib/app`: entrada principal de la app.
-- `lib/core`: routing, tema, DI, base de datos y utilidades compartidas.
-- `lib/features`: features por dominio (biblioteca, historial, importacion, reproductor, ajustes y espectrograma).
-- `lib/shared`: widgets reutilizables.
+## 📁 Project Architecture
 
-## Notas tecnicas
-
-- Persistencia local con SQLite.
-- Navegacion con `go_router`.
-- Estado con `flutter_riverpod`.
-- Reproduccion con `just_audio`.
-- Internacionalización nativa con `flutter_localizations` vía diccionarios de texto (`.arb`).
+```text
+lib/
+├── app/                      # App entry, theme binding, locale & scroll behavior
+├── core/
+│   ├── db/                   # SQLite schema & v2 migrations
+│   ├── di/                   # Riverpod dependency providers
+│   ├── file/                 # Cross-platform picker & collision-safe storage helpers
+│   ├── preferences/          # Language, auto-play & quick-skip preferences
+│   ├── routing/              # GoRouter shell & modal/detail routes
+│   ├── theme/                # Dark, Light, Banana & OLED Material 3 themes
+│   └── ui/                   # Shared AppScaffold with optional MiniPlayerBar
+├── features/
+│   ├── fidelity_analysis/    # Heuristic fidelity & DSD scoring engine
+│   ├── history/              # Saved analysis history screen
+│   ├── import_audio/         # Audio tag/header parser & DSF->WAV converter
+│   ├── library/              # Local audited library CRUD & detail views
+│   ├── local_music/          # External folder scanner, album/artist/folder explorer
+│   ├── navidrome/            # OpenSubsonic/Subsonic REST client, stream & download
+│   ├── player/               # Global persistent just_audio controller & vinyl player UI
+│   ├── settings/             # Theme, language, playback, FFT & credits settings
+│   └── spectrogram/          # Radix-2 FFT engine, Spek colormaps, 16x viewer & PNG export
+├── l10n/                     # ARB localization dictionaries (EN & ES)
+└── shared/widgets/           # MiniPlayerBar, Artwork caches, Studio Zoom Dialog
+```
 
 ---
 
-## ⚠️ NOTAS CRÍTICAS PARA DESARROLLADORES ⚠️
+## ⚠️ Critical Developer Notes
 
-### 1. FidelityLabel es un Enhanced Enum — NO USAR `.name`
+### 1. Enhanced Enums — NEVER Use `.name`
+**Never access `.name`, `.toString()`, or `describeEnum()` on persisted/serialized enums** (`FidelityLabel`, `AuthenticityVerdict`, `AppThemeType`, `AppLanguageMode`, `SpectrogramColormap`, `FftWindowType`). Flutter AOT tree-shaking in Release builds can strip enum names and trigger `NoSuchMethodError`.
+- Always serialize with `.key` and deserialize with `.fromKey(string)`.
 
-**NUNCA accedas a `.name` en `FidelityLabel`.** El getter `.name` de los enums de Dart puede ser eliminado por el compilador AOT de Flutter y el tree-shaker en builds de Release, provocando `NoSuchMethodError` en runtime.
+### 2. ProGuard / R8 Protection Rules
+`android/app/proguard-rules.pro` protects native plugins (`audiotags`, `ffmpeg_kit_flutter_new`, `file_picker`, `just_audio`, etc.) from R8 stripping in Release builds.
+- **`ffmpeg_kit_flutter_new`** uses the Java namespace **`com.antonkarpenko.ffmpegkit`** (NOT `com.arthenica.ffmpegkit`). Do not remove these `-keep` rules or `ffmpeg` decoding and `audiotags` metadata reading will fail silently in Release APKs.
 
-`FidelityLabel` está definido como un **enhanced enum** con propiedades directas:
-
-```dart
-enum FidelityLabel {
-  losslessOriginal('Lossless Original', 'losslessOriginal'),
-  // ...
-  const FidelityLabel(this.displayName, this.key);
-  final String displayName;  // Para mostrar en la UI
-  final String key;           // Para guardar/leer de la base de datos
-}
-```
-
-**Reglas:**
-- En UI: usa `.displayName` → `analysis.fidelityLabel.displayName`
-- En SQLite (serializar): usa `.key` → `fidelityLabel.key`
-- En SQLite (deserializar): usa `FidelityLabel.fromKey(string)`
-- **NUNCA** usar `.name`, `.toString()`, ni `describeEnum()` sobre este enum.
-
-### 2. ProGuard / R8 — Reglas de protección obligatorias
-
-El archivo `android/app/proguard-rules.pro` contiene reglas `-keep` que protegen los plugins nativos de Flutter (file_picker, path_provider, just_audio, etc.) de ser eliminados por R8 durante la minificación.
-
-**⚠️ ATENCIÓN CON FFmpegKit:** El paquete `ffmpeg_kit_flutter_new` usa el namespace Java `com.antonkarpenko.ffmpegkit`, **NO** `com.arthenica.ffmpegkit`. Si las reglas ProGuard referencian el paquete equivocado, FFmpeg dejará de funcionar silenciosamente en Release builds y cualquier conversión DSF crasheará.
-
-**No borrar ni modificar este archivo** o los plugins nativos dejarán de funcionar en Release (MissingPluginException).
-
-### 3. MainActivity.kt — Registro explícito de plugins
-
-`MainActivity.kt` incluye la línea:
+### 3. `MainActivity.kt` — Explicit Plugin Registration
+Because `MainActivity.kt` overrides `configureFlutterEngine` for the `losslesso/decoder` `MediaCodec` platform channel, it **must** retain:
 ```kotlin
 GeneratedPluginRegistrant.registerWith(flutterEngine)
 ```
-Esta línea es **obligatoria** porque `configureFlutterEngine` está sobreescrito para el canal de decodificación nativo. Sin ella, los plugins de Flutter no se registran en modo Release.
 
-### 4. Archivos DSF (DSD) — Manejo especial
-
-- La copia de DSF usa **stream pipe** (`openRead().pipe(openWrite())`) en vez de `File.copy()` para evitar OOM.
-- Los metadatos se leen con solo **512 bytes** del header (no el archivo completo).
-- El parser usa `ByteData.getUint64()` para valores de 64 bits en vez de shifts manuales.
-- La reproducción de DSF **no es posible** en Android (limitación de ExoPlayer). Se muestra un mensaje informativo.
-- Todo el flujo de importación DSF está envuelto en `try-catch` para garantizar que nunca crashee la app.
+### 4. DSF (DSD) Handling
+- DSF copies use stream piping (`openRead().pipe(openWrite())`) to prevent OOM on large SACD files.
+- Metadata reads only the first 512 bytes using `ByteData.getUint64()`.
+- Live DSF playback is unsupported by Android's ExoPlayer audio sink and displays an explanatory warning, while offline spectral conversion via FFmpegKit remains supported.
 
 ---
 
-## Estado del proyecto
+## 👥 Credits & Authorship
 
-El proyecto ya incluye una version publica funcional para Android. Si vas a publicar releases, usa el APK de produccion generado por Flutter y acompana cada release con una nota corta de cambios.
+- **Development & Design**:
+  - [Luis Nafate](https://github.com/LuisNafate) — Original creator of [`LuisNafate/LossLesso`](https://github.com/LuisNafate/LossLesso)
+  - [BrianXDGPRO](https://github.com/BrianXDGPRO/) — Fork maintainer, Spek-HD FFT engine, Navidrome integration, Local Music explorer, background player & UI/UX enhancements

@@ -25,6 +25,13 @@ class SongLocalDataSource {
     return SongModel.fromMap(rows.first);
   }
 
+  Future<SongModel?> getSongByNavidromeId(String navidromeId) async {
+    final db = await _database;
+    final rows = await db.query('songs', where: 'navidrome_id = ?', whereArgs: [navidromeId], limit: 1);
+    if (rows.isEmpty) return null;
+    return SongModel.fromMap(rows.first);
+  }
+
   Future<void> upsertSong(SongModel song) async {
     final db = await _database;
     await db.insert('songs', song.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
@@ -59,6 +66,27 @@ class SongLocalDataSource {
     return AnalysisModel.fromMap(rows.first);
   }
 
+  /// Single-query load of the latest analysis for every song (eliminates N+1 queries).
+  Future<Map<String, AnalysisModel>> getLatestAnalysesMap() async {
+    final db = await _database;
+    final rows = await db.rawQuery('''
+      SELECT a.*
+      FROM analyses a
+      INNER JOIN (
+        SELECT song_id, MAX(created_at) AS max_created
+        FROM analyses
+        GROUP BY song_id
+      ) latest ON a.song_id = latest.song_id AND a.created_at = latest.max_created
+      ORDER BY a.created_at DESC
+    ''');
+    final map = <String, AnalysisModel>{};
+    for (final row in rows) {
+      final model = AnalysisModel.fromMap(row);
+      map.putIfAbsent(model.songId, () => model);
+    }
+    return map;
+  }
+
   Future<void> saveSpectrogramCache(SpectrogramCacheModel cache) async {
     final db = await _database;
     await db.insert('spectrogram_cache', cache.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
@@ -75,6 +103,22 @@ class SongLocalDataSource {
     );
     if (rows.isEmpty) return null;
     return SpectrogramCacheModel.fromMap(rows.first);
+  }
+
+  Future<void> deleteSpectrogramCacheBySongId(String songId) async {
+    final db = await _database;
+    await db.delete('spectrogram_cache', where: 'song_id = ?', whereArgs: [songId]);
+  }
+
+  Future<List<SpectrogramCacheModel>> getAllSpectrogramCaches() async {
+    final db = await _database;
+    final rows = await db.query('spectrogram_cache');
+    return rows.map(SpectrogramCacheModel.fromMap).toList();
+  }
+
+  Future<void> clearAllSpectrogramCaches() async {
+    final db = await _database;
+    await db.delete('spectrogram_cache');
   }
 
   Future<void> upsertSetting(SettingModel setting) async {

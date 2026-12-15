@@ -27,6 +27,17 @@ class AppDatabase {
           await db.execute(idx);
         }
       },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          for (final stmt in DbSchema.upgradeV1ToV2) {
+            try {
+              await db.execute(stmt);
+            } catch (_) {
+              // Column may already exist on partial migrations.
+            }
+          }
+        }
+      },
     );
 
     return _instance!;

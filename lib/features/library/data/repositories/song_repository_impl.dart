@@ -24,11 +24,21 @@ class SongRepositoryImpl implements SongRepository {
   Future<Song?> getSongById(String id) => _localDataSource.getSongById(id);
 
   @override
+  Future<Song?> getSongByNavidromeId(String navidromeId) =>
+      _localDataSource.getSongByNavidromeId(navidromeId);
+
+  @override
   Future<List<Song>> getSongs() => _localDataSource.getSongs();
 
   @override
   Future<FidelityAnalysis?> getLatestAnalysisBySongId(String songId) {
     return _localDataSource.getLatestAnalysisBySongId(songId);
+  }
+
+  @override
+  Future<Map<String, FidelityAnalysis>> getLatestAnalysesMap() async {
+    final map = await _localDataSource.getLatestAnalysesMap();
+    return map.map((key, value) => MapEntry(key, value));
   }
 
   @override
@@ -54,6 +64,21 @@ class SongRepositoryImpl implements SongRepository {
   @override
   Future<SpectrogramCache?> getSpectrogramCacheBySongId(String songId) {
     return _localDataSource.getSpectrogramCacheBySongId(songId);
+  }
+
+  @override
+  Future<List<SpectrogramCache>> getAllSpectrogramCaches() {
+    return _localDataSource.getAllSpectrogramCaches();
+  }
+
+  @override
+  Future<void> deleteSpectrogramCacheBySongId(String songId) {
+    return _localDataSource.deleteSpectrogramCacheBySongId(songId);
+  }
+
+  @override
+  Future<void> clearAllSpectrogramCaches() {
+    return _localDataSource.clearAllSpectrogramCaches();
   }
 
   @override

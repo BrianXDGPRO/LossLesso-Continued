@@ -4,13 +4,45 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 class LocalFileService {
+  static const supportedExtensions = <String>[
+    'wav',
+    'flac',
+    'mp3',
+    'aac',
+    'm4a',
+    'ogg',
+    'opus',
+    'alac',
+    'aiff',
+    'aif',
+    'wv',
+    'ape',
+    'dsf',
+    'dff',
+  ];
+
   Future<String?> pickAudioFile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['wav', 'flac', 'mp3', 'aac', 'm4a', 'ogg', 'dsf'],
+      allowedExtensions: supportedExtensions,
     );
 
     return result?.files.single.path;
+  }
+
+  Future<List<String>> pickAudioFiles() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: supportedExtensions,
+      allowMultiple: true,
+    );
+
+    if (result == null) return const [];
+    return result.files
+        .map((f) => f.path)
+        .whereType<String>()
+        .where((path) => path.isNotEmpty)
+        .toList();
   }
 
   Future<String> copyIntoAppLibrary(String sourcePath) async {
@@ -21,7 +53,13 @@ class LocalFileService {
       await libraryDir.create(recursive: true);
     }
 
-    final destination = p.join(libraryDir.path, p.basename(sourcePath));
+    final baseName = p.basename(sourcePath);
+    var destination = p.join(libraryDir.path, baseName);
+    if (await File(destination).exists()) {
+      final stamp = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+      destination = p.join(libraryDir.path, '${stamp}_$baseName');
+    }
+
     // Use stream-based copy to avoid loading entire file into RAM
     // (critical for large DSF/DSD files that can be 500MB+)
     final input = source.openRead();
