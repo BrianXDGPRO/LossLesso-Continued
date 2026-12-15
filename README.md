@@ -1,7 +1,7 @@
-# LOSSLESSO
+# LossLesso-Continued
 
 <p align="center">
-  <strong>Audiophile Offline &amp; Navidrome Audio Fidelity Analyzer for Android</strong>
+  <strong>Continuation of LossLesso — Audiophile Offline &amp; Navidrome Audio Fidelity Analyzer for Android</strong>
 </p>
 
 <p align="center">
@@ -12,23 +12,25 @@
   <img alt="Languages" src="https://img.shields.io/badge/i18n-English%20%7C%20Espa%C3%B1ol-blue" />
 </p>
 
-**LOSSLESSO** is a high-precision Flutter audio inspection, playback, and library app for Android—forked from [`LuisNafate/LossLesso`](https://github.com/LuisNafate/LossLesso) and enhanced with a **Spek 0.8.5–grade 1600×1024 FFT spectrogram engine**, **16× lossless vector zoom + on-demand Re-FFT**, **full Navidrome / OpenSubsonic streaming & untouched file audit**, a **Local folder explorer**, and a **persistent background audio player**.
+**LossLesso-Continued** is the active continuation repository of [`LuisNafate/LossLesso`](https://github.com/LuisNafate/LossLesso). The Android application remains **LossLesso**, expanded with a **Spek 0.8.5–grade 1600x1024 FFT spectrogram engine**, **16x lossless vector zoom + on-demand Re-FFT**, **full Navidrome / OpenSubsonic streaming & untouched file audit**, a **Local folder explorer**, a **persistent background audio player**, and **itemized score explanations**.
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-- **Spek-HD Spectrogram Engine (`1600 × 1024`)**
+- **Spek-HD Spectrogram Engine (`1600 x 1024`)**
   - Native in-isolate **Radix-2 Cooley-Tukey FFT** supporting `Hann (Spek)` and `Blackman-Harris` windows, coherent-gain dBFS normalization, and multi-frame linear power averaging.
   - Preserves true sample rates up to **Hi-Res (88.2 / 96 / 192 kHz)** via FFmpegKit (`pcm_s24le`) and native Android `MediaCodec` fallback (`44.1 / 48 / 96 kHz` Nyquist accuracy).
   - Authentic **Spek 0.8.5 (SoX)** color palette alongside Thermal, Violet, and Emerald themes, configurable dynamic range (`-120 dB` real floor, `-100 dB`, `-90 dB` contrast), and linear/logarithmic frequency scales.
-  - Automated authenticity diagnosis (**Authentic / Possible Fake / Inconclusive**) detecting lossy MP3/AAC brickwall cutoffs (16 kHz / 18–20 kHz) vs true lossless/Hi-Res extension.
-- **16× Lossless Vector Zoom & On-Demand Re-FFT**
+  - Automated authenticity diagnosis (**Authentic / Possible Fake / Inconclusive**) detecting lossy MP3/AAC brickwall cutoffs (16 kHz / 18-20 kHz) vs true lossless/Hi-Res extension.
+- **16x Lossless Vector Zoom & On-Demand Re-FFT**
   - Axes, ticks, dB color bar, stream header, cutoff indicator, and Hz/dB crosshair remain razor-sharp at any magnification.
   - Deep zoom automatically triggers a **4096-pt HD Re-FFT** strictly inside the visible time/frequency viewport.
-  - Export clean **2400 × 1200 HD PNGs** for sharing or offline archiving.
+  - Export clean **2400 x 1200 HD PNGs** for sharing or offline archiving.
+- **Fidelity Score Breakdown**
+  - Explains exactly why each track received its score out of 100 (`Format /35`, `Bitrate /30`, `Sample Rate /20`, `Bit Depth /15`) with per-metric rationale and direct link to visual spectrogram confirmation.
 - **Navidrome / OpenSubsonic Integration**
-  - Salted MD5 token authentication (`v1.16.1`) supporting HTTP & HTTPS self-hosted servers.
+  - Salted MD5 token authentication (`v1.16.1`) supporting HTTP and HTTPS self-hosted servers.
   - Browse recent albums, full album grid, artists, playlists, and live catalog search.
   - Stream in untouched **RAW** quality (`stream.view?format=raw`) or download original masters (`download.view`) with live progress percentage and instant jump to Spek-HD inspection.
 - **Local Music Explorer**
@@ -42,16 +44,16 @@
 
 ---
 
-## 📸 Screenshots
+## Screenshots
 
 <table>
   <tr>
     <td align="center" width="50%">
       <img src="screenshots/spectrogram_hd.png" alt="Fullscreen Spek-HD 1600x1024 Spectrogram" /><br />
-      <sub><b>Fullscreen Studio Spectrogram (Spek-HD 1600×1024, W:2048, F:Hann)</b></sub>
+      <sub><b>Fullscreen Studio Spectrogram (Spek-HD 1600x1024, W:2048, F:Hann)</b></sub>
     </td>
     <td align="center" width="50%">
-      <img src="screenshots/spectrogram_sync.png" alt="Spectrogram with Verdict, Synced Playhead & Mini Player" /><br />
+      <img src="screenshots/spectrogram_sync.png" alt="Spectrogram with Verdict, Synced Playhead and Mini Player" /><br />
       <sub><b>Authenticity Diagnosis, Synced Playhead &amp; Persistent Mini Player</b></sub>
     </td>
   </tr>
@@ -71,7 +73,7 @@
       <sub><b>RAW Stream Player &amp; Live Untouched Download Progress</b></sub>
     </td>
     <td align="center" width="50%">
-      <img src="screenshots/preferences.png" alt="Themes, Language, Playback & FFT Preferences" /><br />
+      <img src="screenshots/preferences.png" alt="Themes, Language, Playback and FFT Preferences" /><br />
       <sub><b>Themes, Language, Playback &amp; FFT Engine Preferences</b></sub>
     </td>
   </tr>
@@ -79,7 +81,7 @@
 
 ---
 
-## 🛠️ Requirements & Build
+## Requirements & Build
 
 - **Flutter**: `3.41+` (tested on Flutter `3.50.3`)
 - **Java / Gradle**: Temurin JDK `17` or `21` (Gradle `9.5.0`, AGP `9.3.1`, Android API `36`)
@@ -112,7 +114,7 @@ build/app/outputs/flutter-apk/
 
 ---
 
-## 📁 Project Architecture
+## Project Architecture
 
 ```text
 lib/
@@ -141,7 +143,7 @@ lib/
 
 ---
 
-## ⚠️ Critical Developer Notes
+## Critical Developer Notes
 
 ### 1. Enhanced Enums — NEVER Use `.name`
 **Never access `.name`, `.toString()`, or `describeEnum()` on persisted/serialized enums** (`FidelityLabel`, `AuthenticityVerdict`, `AppThemeType`, `AppLanguageMode`, `SpectrogramColormap`, `FftWindowType`). Flutter AOT tree-shaking in Release builds can strip enum names and trigger `NoSuchMethodError`.
@@ -164,8 +166,8 @@ GeneratedPluginRegistrant.registerWith(flutterEngine)
 
 ---
 
-## 👥 Credits & Authorship
+## Credits & Authorship
 
 - **Development & Design**:
   - [Luis Nafate](https://github.com/LuisNafate) — Original creator of [`LuisNafate/LossLesso`](https://github.com/LuisNafate/LossLesso)
-  - [BrianXDGPRO](https://github.com/BrianXDGPRO/) — Fork maintainer, Spek-HD FFT engine, Navidrome integration, Local Music explorer, background player & UI/UX enhancements
+  - [BrianXDGPRO](https://github.com/BrianXDGPRO/) — Maintainer of `LossLesso-Continued` (Spek-HD FFT engine, Navidrome integration, Local Music explorer, background player & UI/UX enhancements)

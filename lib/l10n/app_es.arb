@@ -378,5 +378,94 @@
     "placeholders": {
       "title": { "type": "String" }
     }
-  }
+  },
+  "whyThisRatingTitle": "¿Por qué esta valoración?",
+  "ratingPointsOf": "{earned} / {max} pts",
+  "@ratingPointsOf": {
+    "placeholders": {
+      "earned": { "type": "int" },
+      "max": { "type": "int" }
+    }
+  },
+  "factorFormat": "Formato de contenedor",
+  "factorBitrate": "Bitrate",
+  "factorSampleRate": "Frecuencia de muestreo",
+  "factorBitDepth": "Profundidad de bits",
+  "reasonFormatLossless": "{format} es un formato sin pérdida que conserva todas las muestras de audio.",
+  "@reasonFormatLossless": {
+    "placeholders": {
+      "format": { "type": "String" }
+    }
+  },
+  "reasonFormatLossy": "{format} usa compresión con pérdida que descarta información de alta frecuencia.",
+  "@reasonFormatLossy": {
+    "placeholders": {
+      "format": { "type": "String" }
+    }
+  },
+  "reasonBitrateLossless": "Bitrate alto ({kbps} kbps) acorde a audio sin compresión o sin pérdida.",
+  "@reasonBitrateLossless": {
+    "placeholders": {
+      "kbps": { "type": "int" }
+    }
+  },
+  "reasonBitrateHigh": "Bitrate sólido ({kbps} kbps) adecuado para audio con pérdida de alta calidad.",
+  "@reasonBitrateHigh": {
+    "placeholders": {
+      "kbps": { "type": "int" }
+    }
+  },
+  "reasonBitrateMedium": "Bitrate moderado ({kbps} kbps); mayor probabilidad de pérdida por compresión.",
+  "@reasonBitrateMedium": {
+    "placeholders": {
+      "kbps": { "type": "int" }
+    }
+  },
+  "reasonBitrateLow": "Bitrate bajo ({kbps} kbps), provocando recorte de frecuencias y pérdida de detalle.",
+  "@reasonBitrateLow": {
+    "placeholders": {
+      "kbps": { "type": "int" }
+    }
+  },
+  "reasonBitrateUnknown": "No se encontró metadata de bitrate o es muy bajo.",
+  "reasonSampleRateHiRes": "Frecuencia Hi-Res ({khz} kHz) capaz de almacenar detalle ultrasónico sobre 24 kHz.",
+  "@reasonSampleRateHiRes": {
+    "placeholders": {
+      "khz": { "type": "String" }
+    }
+  },
+  "reasonSampleRateStudio": "Frecuencia de estudio ({khz} kHz) con extensión limpia hasta 24 kHz.",
+  "@reasonSampleRateStudio": {
+    "placeholders": {
+      "khz": { "type": "String" }
+    }
+  },
+  "reasonSampleRateCd": "Frecuencia estándar calidad CD ({khz} kHz), cubriendo hasta 22.05 kHz.",
+  "@reasonSampleRateCd": {
+    "placeholders": {
+      "khz": { "type": "String" }
+    }
+  },
+  "reasonSampleRateLow": "Inferior a calidad CD ({khz} kHz), limitando el ancho de banda agudo.",
+  "@reasonSampleRateLow": {
+    "placeholders": {
+      "khz": { "type": "String" }
+    }
+  },
+  "reasonBitDepthDsd": "Flujo DSD 1-bit de alta tasa ({khz} kHz) con rango dinámico de estudio.",
+  "@reasonBitDepthDsd": {
+    "placeholders": {
+      "khz": { "type": "String" }
+    }
+  },
+  "reasonBitDepth24": "Profundidad de 24 bits con amplio rango dinámico de estudio (~144 dB teóricos).",
+  "reasonBitDepth16": "Profundidad estándar CD de 16 bits (~96 dB de rango dinámico).",
+  "reasonBitDepthLow": "Profundidad de bits reducida o no reportada ({bits} bit).",
+  "@reasonBitDepthLow": {
+    "placeholders": {
+      "bits": { "type": "int" }
+    }
+  },
+  "ratingCaveatNote": "Nota: esta puntuación evalúa los metadatos y el formato del archivo. Abre el Espectrograma HD para verificar visualmente que no sea un archivo reconvertido o falso.",
+  "openHdSpectrogram": "Abrir Espectrograma HD"
 }

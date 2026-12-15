@@ -1,11 +1,14 @@
 import 'package:audiotags/audiotags.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:losslesso/l10n/app_localizations.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/di/providers.dart';
 import '../../../../core/ui/app_scaffold.dart';
 import '../../../../shared/widgets/premium_section_header.dart';
+import '../../../fidelity_analysis/domain/fidelity_analyzer_service.dart';
 import '../../domain/entities/song.dart';
 import '../providers/library_controller.dart';
 
@@ -29,6 +32,7 @@ class AnalysisResultPage extends ConsumerWidget {
       );
     }
 
+    final breakdown = ref.read(fidelityAnalyzerServiceProvider).explain(song);
     final summary =
         'LOSSLESSO\n${l10n.songLabel}: ${song.title}\n${l10n.formatLabel}: ${song.format}\n${l10n.score}: ${analysis.fidelityScore.toStringAsFixed(1)}\n${l10n.classificationLabel}: ${analysis.fidelityLabel.displayName}';
 
@@ -56,25 +60,249 @@ class AnalysisResultPage extends ConsumerWidget {
                   const SizedBox(height: 14),
                   Text('${l10n.codec}: ${analysis.codecType}'),
                   Text('${l10n.heuristic}: ${analysis.heuristicVersion}'),
-                  const SizedBox(height: 10),
-                  Text(
-                    analysis.notes ?? '',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
-                  ),
+                  if (analysis.notes != null && analysis.notes!.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      analysis.notes!,
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
           const SizedBox(height: 14),
+          _RatingExplanationCard(breakdown: breakdown, l10n: l10n),
+          const SizedBox(height: 14),
           _MetadataCard(song: song),
           const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: () => Share.share(summary),
-            icon: const Icon(Icons.share_rounded),
-            label: Text(l10n.shareSummary),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () => context.push('/spectrogram/${song.id}'),
+                  icon: const Icon(Icons.graphic_eq_rounded),
+                  label: Text(l10n.openHdSpectrogram),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => Share.share(summary),
+                  icon: const Icon(Icons.share_rounded),
+                  label: Text(l10n.shareSummary),
+                ),
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _RatingExplanationCard extends StatelessWidget {
+  const _RatingExplanationCard({
+    required this.breakdown,
+    required this.l10n,
+  });
+
+  final FidelityScoreBreakdown breakdown;
+  final AppLocalizations l10n;
+
+  String _formatReason() {
+    final fmt = breakdown.format.toUpperCase();
+    return breakdown.isLossless
+        ? l10n.reasonFormatLossless(fmt)
+        : l10n.reasonFormatLossy(fmt);
+  }
+
+  String _bitrateReason() {
+    final kbps = breakdown.bitrateKbps;
+    if (kbps >= 900) return l10n.reasonBitrateLossless(kbps);
+    if (kbps >= 256) return l10n.reasonBitrateHigh(kbps);
+    if (kbps >= 192) return l10n.reasonBitrateMedium(kbps);
+    if (kbps >= 96) return l10n.reasonBitrateLow(kbps);
+    return l10n.reasonBitrateUnknown;
+  }
+
+  String _sampleRateReason() {
+    final khz = (breakdown.sampleRate / 1000).toStringAsFixed(1);
+    if (breakdown.sampleRate >= 96000) return l10n.reasonSampleRateHiRes(khz);
+    if (breakdown.sampleRate >= 48000) return l10n.reasonSampleRateStudio(khz);
+    if (breakdown.sampleRate >= 44100) return l10n.reasonSampleRateCd(khz);
+    return l10n.reasonSampleRateLow(khz);
+  }
+
+  String _bitDepthReason() {
+    if (breakdown.isDsd && breakdown.sampleRate >= 2822400) {
+      final khz = (breakdown.sampleRate / 1000).toStringAsFixed(0);
+      return l10n.reasonBitDepthDsd(khz);
+    }
+    if (breakdown.bitDepth >= 24) return l10n.reasonBitDepth24;
+    if (breakdown.bitDepth >= 16) return l10n.reasonBitDepth16;
+    return l10n.reasonBitDepthLow(breakdown.bitDepth);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final items = [
+      (
+        icon: Icons.audio_file_outlined,
+        label: l10n.factorFormat,
+        earned: breakdown.formatScore.round(),
+        max: 35,
+        reason: _formatReason(),
+      ),
+      (
+        icon: Icons.speed_rounded,
+        label: l10n.factorBitrate,
+        earned: breakdown.bitrateScore.round(),
+        max: 30,
+        reason: _bitrateReason(),
+      ),
+      (
+        icon: Icons.waves_rounded,
+        label: l10n.factorSampleRate,
+        earned: breakdown.sampleRateScore.round(),
+        max: 20,
+        reason: _sampleRateReason(),
+      ),
+      (
+        icon: Icons.tune_rounded,
+        label: l10n.factorBitDepth,
+        earned: breakdown.bitDepthScore.round(),
+        max: 15,
+        reason: _bitDepthReason(),
+      ),
+    ];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.whyThisRatingTitle,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+            ),
+            const SizedBox(height: 12),
+            for (int i = 0; i < items.length; i++) ...[
+              _FactorRow(
+                icon: items[i].icon,
+                label: items[i].label,
+                earned: items[i].earned,
+                max: items[i].max,
+                reason: items[i].reason,
+                l10n: l10n,
+              ),
+              if (i < items.length - 1) const SizedBox(height: 12),
+            ],
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: cs.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: cs.primary.withValues(alpha: 0.25)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded, size: 18, color: cs.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      l10n.ratingCaveatNote,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: cs.onSurface.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FactorRow extends StatelessWidget {
+  const _FactorRow({
+    required this.icon,
+    required this.label,
+    required this.earned,
+    required this.max,
+    required this.reason,
+    required this.l10n,
+  });
+
+  final IconData icon;
+  final String label;
+  final int earned;
+  final int max;
+  final String reason;
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final ratio = (earned / max).clamp(0.0, 1.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 16, color: cs.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: cs.primary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                l10n.ratingPointsOf(earned, max),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: cs.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 5,
+            backgroundColor: cs.onSurface.withValues(alpha: 0.08),
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          reason,
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.3,
+            color: cs.onSurface.withValues(alpha: 0.74),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,32 +1,81 @@
 import 'fidelity_analysis.dart';
 import '../../library/domain/entities/song.dart';
 
+class FidelityScoreBreakdown {
+  const FidelityScoreBreakdown({
+    required this.formatScore,
+    required this.bitrateScore,
+    required this.sampleRateScore,
+    required this.bitDepthScore,
+    required this.totalScore,
+    required this.isLossless,
+    required this.isDsd,
+    required this.format,
+    required this.bitrateKbps,
+    required this.sampleRate,
+    required this.bitDepth,
+  });
+
+  final double formatScore;
+  final double bitrateScore;
+  final double sampleRateScore;
+  final double bitDepthScore;
+  final double totalScore;
+  final bool isLossless;
+  final bool isDsd;
+  final String format;
+  final int bitrateKbps;
+  final int sampleRate;
+  final int bitDepth;
+}
+
 class FidelityAnalyzerService {
   static const heuristicVersion = 'mvp-heuristic-v2';
 
-  FidelityAnalysis analyze({required Song song, required String analysisId}) {
+  FidelityScoreBreakdown explain(Song song) {
     final format = song.format.toLowerCase();
     final isLossless = _isLosslessFormat(format);
     final isDsd = format == 'dsf' || format == 'dff';
 
-    final bitrateScore = _scoreBitrate(song.bitrate ?? 0);
-    final sampleRateScore = _scoreSampleRate(song.sampleRate ?? 0);
-    final bitDepthScore = _scoreBitDepth(song.bitDepth ?? 0, isDsd: isDsd, sampleRate: song.sampleRate ?? 0);
+    final bitrate = song.bitrate ?? 0;
+    final sampleRate = song.sampleRate ?? 0;
+    final bitDepth = song.bitDepth ?? 0;
+
     final formatScore = isLossless ? 35.0 : 15.0;
+    final bitrateScore = _scoreBitrate(bitrate);
+    final sampleRateScore = _scoreSampleRate(sampleRate);
+    final bitDepthScore = _scoreBitDepth(bitDepth, isDsd: isDsd, sampleRate: sampleRate);
 
     final total = (formatScore + bitrateScore + sampleRateScore + bitDepthScore).clamp(0, 100).toDouble();
 
-    final label = _labelFrom(total, isLossless, format, song.bitrate ?? 0);
+    return FidelityScoreBreakdown(
+      formatScore: formatScore,
+      bitrateScore: bitrateScore,
+      sampleRateScore: sampleRateScore,
+      bitDepthScore: bitDepthScore,
+      totalScore: total,
+      isLossless: isLossless,
+      isDsd: isDsd,
+      format: format,
+      bitrateKbps: (bitrate / 1000).round(),
+      sampleRate: sampleRate,
+      bitDepth: bitDepth,
+    );
+  }
+
+  FidelityAnalysis analyze({required Song song, required String analysisId}) {
+    final breakdown = explain(song);
+    final label = _labelFrom(breakdown.totalScore, breakdown.isLossless, breakdown.format, song.bitrate ?? 0);
 
     return FidelityAnalysis(
       id: analysisId,
       songId: song.id,
-      fidelityScore: total,
+      fidelityScore: breakdown.totalScore,
       fidelityLabel: label,
-      codecType: isLossless ? 'lossless' : 'lossy',
+      codecType: breakdown.isLossless ? 'lossless' : 'lossy',
       heuristicVersion: heuristicVersion,
       createdAt: DateTime.now(),
-      notes: _buildNotes(song, total),
+      notes: _buildNotes(song, breakdown.totalScore),
     );
   }
 

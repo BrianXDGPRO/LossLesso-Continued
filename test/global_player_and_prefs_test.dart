@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:losslesso/core/di/providers.dart';
 import 'package:losslesso/core/preferences/app_preferences_provider.dart';
 import 'package:losslesso/features/fidelity_analysis/domain/fidelity_analysis.dart';
+import 'package:losslesso/features/fidelity_analysis/domain/fidelity_analyzer_service.dart';
 import 'package:losslesso/features/library/domain/entities/setting.dart';
 import 'package:losslesso/features/library/domain/entities/song.dart';
 import 'package:losslesso/features/library/domain/entities/spectrogram_cache.dart';
@@ -233,6 +234,81 @@ void main() {
       expect(reloaded.languageMode, AppLanguageMode.es);
       expect(reloaded.autoPlayOnOpen, isFalse);
       expect(reloaded.skipSeconds, 30);
+    });
+  });
+
+  group('FidelityAnalyzerService explain & analyze', () {
+    test('breakdown scores match analyze total across FLAC Hi-Res, WAV CD, DSD, and MP3', () {
+      final service = FidelityAnalyzerService();
+      final now = DateTime(2026, 1, 1);
+
+      final samples = [
+        Song(
+          id: '1',
+          title: 'Hi-Res',
+          filePath: '/a.flac',
+          fileName: 'a.flac',
+          format: 'flac',
+          fileSize: 1000,
+          importedAt: now,
+          updatedAt: now,
+          bitrate: 2800000,
+          sampleRate: 96000,
+          bitDepth: 24,
+        ),
+        Song(
+          id: '2',
+          title: 'CD',
+          filePath: '/b.wav',
+          fileName: 'b.wav',
+          format: 'wav',
+          fileSize: 1000,
+          importedAt: now,
+          updatedAt: now,
+          bitrate: 1411200,
+          sampleRate: 44100,
+          bitDepth: 16,
+        ),
+        Song(
+          id: '3',
+          title: 'DSD',
+          filePath: '/c.dsf',
+          fileName: 'c.dsf',
+          format: 'dsf',
+          fileSize: 1000,
+          importedAt: now,
+          updatedAt: now,
+          bitrate: 5644800,
+          sampleRate: 2822400,
+          bitDepth: 1,
+        ),
+        Song(
+          id: '4',
+          title: 'MP3',
+          filePath: '/d.mp3',
+          fileName: 'd.mp3',
+          format: 'mp3',
+          fileSize: 1000,
+          importedAt: now,
+          updatedAt: now,
+          bitrate: 128000,
+          sampleRate: 44100,
+          bitDepth: 16,
+        ),
+      ];
+
+      for (final song in samples) {
+        final breakdown = service.explain(song);
+        final analysis = service.analyze(song: song, analysisId: 'aid-${song.id}');
+        expect(breakdown.totalScore, equals(analysis.fidelityScore));
+        expect(
+          breakdown.formatScore +
+              breakdown.bitrateScore +
+              breakdown.sampleRateScore +
+              breakdown.bitDepthScore,
+          equals(breakdown.totalScore),
+        );
+      }
     });
   });
 

@@ -1738,6 +1738,144 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Añadido a Biblioteca: {title}'**
   String addedToLibrary(String title);
+
+  /// No description provided for @whyThisRatingTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Por qué esta valoración?'**
+  String get whyThisRatingTitle;
+
+  /// No description provided for @ratingPointsOf.
+  ///
+  /// In es, this message translates to:
+  /// **'{earned} / {max} pts'**
+  String ratingPointsOf(int earned, int max);
+
+  /// No description provided for @factorFormat.
+  ///
+  /// In es, this message translates to:
+  /// **'Formato de contenedor'**
+  String get factorFormat;
+
+  /// No description provided for @factorBitrate.
+  ///
+  /// In es, this message translates to:
+  /// **'Bitrate'**
+  String get factorBitrate;
+
+  /// No description provided for @factorSampleRate.
+  ///
+  /// In es, this message translates to:
+  /// **'Frecuencia de muestreo'**
+  String get factorSampleRate;
+
+  /// No description provided for @factorBitDepth.
+  ///
+  /// In es, this message translates to:
+  /// **'Profundidad de bits'**
+  String get factorBitDepth;
+
+  /// No description provided for @reasonFormatLossless.
+  ///
+  /// In es, this message translates to:
+  /// **'{format} es un formato sin pérdida que conserva todas las muestras de audio.'**
+  String reasonFormatLossless(String format);
+
+  /// No description provided for @reasonFormatLossy.
+  ///
+  /// In es, this message translates to:
+  /// **'{format} usa compresión con pérdida que descarta información de alta frecuencia.'**
+  String reasonFormatLossy(String format);
+
+  /// No description provided for @reasonBitrateLossless.
+  ///
+  /// In es, this message translates to:
+  /// **'Bitrate alto ({kbps} kbps) acorde a audio sin compresión o sin pérdida.'**
+  String reasonBitrateLossless(int kbps);
+
+  /// No description provided for @reasonBitrateHigh.
+  ///
+  /// In es, this message translates to:
+  /// **'Bitrate sólido ({kbps} kbps) adecuado para audio con pérdida de alta calidad.'**
+  String reasonBitrateHigh(int kbps);
+
+  /// No description provided for @reasonBitrateMedium.
+  ///
+  /// In es, this message translates to:
+  /// **'Bitrate moderado ({kbps} kbps); mayor probabilidad de pérdida por compresión.'**
+  String reasonBitrateMedium(int kbps);
+
+  /// No description provided for @reasonBitrateLow.
+  ///
+  /// In es, this message translates to:
+  /// **'Bitrate bajo ({kbps} kbps), provocando recorte de frecuencias y pérdida de detalle.'**
+  String reasonBitrateLow(int kbps);
+
+  /// No description provided for @reasonBitrateUnknown.
+  ///
+  /// In es, this message translates to:
+  /// **'No se encontró metadata de bitrate o es muy bajo.'**
+  String get reasonBitrateUnknown;
+
+  /// No description provided for @reasonSampleRateHiRes.
+  ///
+  /// In es, this message translates to:
+  /// **'Frecuencia Hi-Res ({khz} kHz) capaz de almacenar detalle ultrasónico sobre 24 kHz.'**
+  String reasonSampleRateHiRes(String khz);
+
+  /// No description provided for @reasonSampleRateStudio.
+  ///
+  /// In es, this message translates to:
+  /// **'Frecuencia de estudio ({khz} kHz) con extensión limpia hasta 24 kHz.'**
+  String reasonSampleRateStudio(String khz);
+
+  /// No description provided for @reasonSampleRateCd.
+  ///
+  /// In es, this message translates to:
+  /// **'Frecuencia estándar calidad CD ({khz} kHz), cubriendo hasta 22.05 kHz.'**
+  String reasonSampleRateCd(String khz);
+
+  /// No description provided for @reasonSampleRateLow.
+  ///
+  /// In es, this message translates to:
+  /// **'Inferior a calidad CD ({khz} kHz), limitando el ancho de banda agudo.'**
+  String reasonSampleRateLow(String khz);
+
+  /// No description provided for @reasonBitDepthDsd.
+  ///
+  /// In es, this message translates to:
+  /// **'Flujo DSD 1-bit de alta tasa ({khz} kHz) con rango dinámico de estudio.'**
+  String reasonBitDepthDsd(String khz);
+
+  /// No description provided for @reasonBitDepth24.
+  ///
+  /// In es, this message translates to:
+  /// **'Profundidad de 24 bits con amplio rango dinámico de estudio (~144 dB teóricos).'**
+  String get reasonBitDepth24;
+
+  /// No description provided for @reasonBitDepth16.
+  ///
+  /// In es, this message translates to:
+  /// **'Profundidad estándar CD de 16 bits (~96 dB de rango dinámico).'**
+  String get reasonBitDepth16;
+
+  /// No description provided for @reasonBitDepthLow.
+  ///
+  /// In es, this message translates to:
+  /// **'Profundidad de bits reducida o no reportada ({bits} bit).'**
+  String reasonBitDepthLow(int bits);
+
+  /// No description provided for @ratingCaveatNote.
+  ///
+  /// In es, this message translates to:
+  /// **'Nota: esta puntuación evalúa los metadatos y el formato del archivo. Abre el Espectrograma HD para verificar visualmente que no sea un archivo reconvertido o falso.'**
+  String get ratingCaveatNote;
+
+  /// No description provided for @openHdSpectrogram.
+  ///
+  /// In es, this message translates to:
+  /// **'Abrir Espectrograma HD'**
+  String get openHdSpectrogram;
 }
 
 class _AppLocalizationsDelegate

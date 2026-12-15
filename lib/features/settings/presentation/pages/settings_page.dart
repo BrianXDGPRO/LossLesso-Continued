@@ -22,7 +22,7 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  static final Uri _forkGithubUri = Uri.parse('https://github.com/BrianXDGPRO/LossLesso');
+  static final Uri _forkGithubUri = Uri.parse('https://github.com/BrianXDGPRO/LossLesso-Continued');
   static final Uri _luisGithubUri = Uri.parse('https://github.com/LuisNafate');
   static final Uri _brianGithubUri = Uri.parse('https://github.com/BrianXDGPRO/');
   int _cacheBytes = 0;
@@ -380,7 +380,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             child: ListTile(
               leading: const Icon(Icons.code),
               title: const Text('GitHub'),
-              subtitle: const Text('github.com/BrianXDGPRO/LossLesso'),
+              subtitle: const Text('github.com/BrianXDGPRO/LossLesso-Continued'),
               trailing: const Icon(Icons.open_in_new),
               onTap: () => _openUrl(_forkGithubUri),
             ),

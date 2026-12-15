@@ -913,4 +913,103 @@ class AppLocalizationsEn extends AppLocalizations {
   String addedToLibrary(String title) {
     return 'Added to Library: $title';
   }
+
+  @override
+  String get whyThisRatingTitle => 'Why this rating?';
+
+  @override
+  String ratingPointsOf(int earned, int max) {
+    return '$earned / $max pts';
+  }
+
+  @override
+  String get factorFormat => 'Container format';
+
+  @override
+  String get factorBitrate => 'Bitrate';
+
+  @override
+  String get factorSampleRate => 'Sample rate';
+
+  @override
+  String get factorBitDepth => 'Bit depth';
+
+  @override
+  String reasonFormatLossless(String format) {
+    return '$format is a lossless container that preserves every audio sample.';
+  }
+
+  @override
+  String reasonFormatLossy(String format) {
+    return '$format uses lossy compression that discards high-frequency audio data.';
+  }
+
+  @override
+  String reasonBitrateLossless(int kbps) {
+    return 'High bitrate ($kbps kbps) consistent with uncompressed or lossless audio.';
+  }
+
+  @override
+  String reasonBitrateHigh(int kbps) {
+    return 'Solid bitrate ($kbps kbps) suitable for high-quality lossy audio.';
+  }
+
+  @override
+  String reasonBitrateMedium(int kbps) {
+    return 'Moderate bitrate ($kbps kbps); compression artifacts are more likely.';
+  }
+
+  @override
+  String reasonBitrateLow(int kbps) {
+    return 'Low bitrate ($kbps kbps), causing noticeable frequency cutoff and detail loss.';
+  }
+
+  @override
+  String get reasonBitrateUnknown =>
+      'Bitrate metadata was unavailable or very low.';
+
+  @override
+  String reasonSampleRateHiRes(String khz) {
+    return 'Hi-Res sample rate ($khz kHz) capable of ultrasonic detail beyond 24 kHz.';
+  }
+
+  @override
+  String reasonSampleRateStudio(String khz) {
+    return 'Studio-grade sample rate ($khz kHz) with clean extension up to 24 kHz.';
+  }
+
+  @override
+  String reasonSampleRateCd(String khz) {
+    return 'Standard CD-quality sample rate ($khz kHz), covering up to 22.05 kHz.';
+  }
+
+  @override
+  String reasonSampleRateLow(String khz) {
+    return 'Below CD sample rate ($khz kHz), limiting upper frequency bandwidth.';
+  }
+
+  @override
+  String reasonBitDepthDsd(String khz) {
+    return 'DSD 1-bit high-rate stream ($khz kHz) with studio dynamic range.';
+  }
+
+  @override
+  String get reasonBitDepth24 =>
+      '24-bit depth provides extended studio dynamic range (~144 dB theoretical).';
+
+  @override
+  String get reasonBitDepth16 =>
+      '16-bit standard CD depth (~96 dB dynamic range).';
+
+  @override
+  String reasonBitDepthLow(int bits) {
+    return 'Reduced or unreported bit depth ($bits bit).';
+  }
+
+  @override
+  String get ratingCaveatNote =>
+      'Note: this score evaluates file metadata and container format. Open the HD Spectrogram to visually verify it is not a transcoded or upsampled fake.';
+
+  @override
+  String get openHdSpectrogram => 'Open HD Spectrogram';
 }

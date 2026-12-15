@@ -918,4 +918,103 @@ class AppLocalizationsEs extends AppLocalizations {
   String addedToLibrary(String title) {
     return 'Añadido a Biblioteca: $title';
   }
+
+  @override
+  String get whyThisRatingTitle => '¿Por qué esta valoración?';
+
+  @override
+  String ratingPointsOf(int earned, int max) {
+    return '$earned / $max pts';
+  }
+
+  @override
+  String get factorFormat => 'Formato de contenedor';
+
+  @override
+  String get factorBitrate => 'Bitrate';
+
+  @override
+  String get factorSampleRate => 'Frecuencia de muestreo';
+
+  @override
+  String get factorBitDepth => 'Profundidad de bits';
+
+  @override
+  String reasonFormatLossless(String format) {
+    return '$format es un formato sin pérdida que conserva todas las muestras de audio.';
+  }
+
+  @override
+  String reasonFormatLossy(String format) {
+    return '$format usa compresión con pérdida que descarta información de alta frecuencia.';
+  }
+
+  @override
+  String reasonBitrateLossless(int kbps) {
+    return 'Bitrate alto ($kbps kbps) acorde a audio sin compresión o sin pérdida.';
+  }
+
+  @override
+  String reasonBitrateHigh(int kbps) {
+    return 'Bitrate sólido ($kbps kbps) adecuado para audio con pérdida de alta calidad.';
+  }
+
+  @override
+  String reasonBitrateMedium(int kbps) {
+    return 'Bitrate moderado ($kbps kbps); mayor probabilidad de pérdida por compresión.';
+  }
+
+  @override
+  String reasonBitrateLow(int kbps) {
+    return 'Bitrate bajo ($kbps kbps), provocando recorte de frecuencias y pérdida de detalle.';
+  }
+
+  @override
+  String get reasonBitrateUnknown =>
+      'No se encontró metadata de bitrate o es muy bajo.';
+
+  @override
+  String reasonSampleRateHiRes(String khz) {
+    return 'Frecuencia Hi-Res ($khz kHz) capaz de almacenar detalle ultrasónico sobre 24 kHz.';
+  }
+
+  @override
+  String reasonSampleRateStudio(String khz) {
+    return 'Frecuencia de estudio ($khz kHz) con extensión limpia hasta 24 kHz.';
+  }
+
+  @override
+  String reasonSampleRateCd(String khz) {
+    return 'Frecuencia estándar calidad CD ($khz kHz), cubriendo hasta 22.05 kHz.';
+  }
+
+  @override
+  String reasonSampleRateLow(String khz) {
+    return 'Inferior a calidad CD ($khz kHz), limitando el ancho de banda agudo.';
+  }
+
+  @override
+  String reasonBitDepthDsd(String khz) {
+    return 'Flujo DSD 1-bit de alta tasa ($khz kHz) con rango dinámico de estudio.';
+  }
+
+  @override
+  String get reasonBitDepth24 =>
+      'Profundidad de 24 bits con amplio rango dinámico de estudio (~144 dB teóricos).';
+
+  @override
+  String get reasonBitDepth16 =>
+      'Profundidad estándar CD de 16 bits (~96 dB de rango dinámico).';
+
+  @override
+  String reasonBitDepthLow(int bits) {
+    return 'Profundidad de bits reducida o no reportada ($bits bit).';
+  }
+
+  @override
+  String get ratingCaveatNote =>
+      'Nota: esta puntuación evalúa los metadatos y el formato del archivo. Abre el Espectrograma HD para verificar visualmente que no sea un archivo reconvertido o falso.';
+
+  @override
+  String get openHdSpectrogram => 'Abrir Espectrograma HD';
 }

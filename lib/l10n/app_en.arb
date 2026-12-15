@@ -378,5 +378,94 @@
     "placeholders": {
       "title": { "type": "String" }
     }
-  }
+  },
+  "whyThisRatingTitle": "Why this rating?",
+  "ratingPointsOf": "{earned} / {max} pts",
+  "@ratingPointsOf": {
+    "placeholders": {
+      "earned": { "type": "int" },
+      "max": { "type": "int" }
+    }
+  },
+  "factorFormat": "Container format",
+  "factorBitrate": "Bitrate",
+  "factorSampleRate": "Sample rate",
+  "factorBitDepth": "Bit depth",
+  "reasonFormatLossless": "{format} is a lossless container that preserves every audio sample.",
+  "@reasonFormatLossless": {
+    "placeholders": {
+      "format": { "type": "String" }
+    }
+  },
+  "reasonFormatLossy": "{format} uses lossy compression that discards high-frequency audio data.",
+  "@reasonFormatLossy": {
+    "placeholders": {
+      "format": { "type": "String" }
+    }
+  },
+  "reasonBitrateLossless": "High bitrate ({kbps} kbps) consistent with uncompressed or lossless audio.",
+  "@reasonBitrateLossless": {
+    "placeholders": {
+      "kbps": { "type": "int" }
+    }
+  },
+  "reasonBitrateHigh": "Solid bitrate ({kbps} kbps) suitable for high-quality lossy audio.",
+  "@reasonBitrateHigh": {
+    "placeholders": {
+      "kbps": { "type": "int" }
+    }
+  },
+  "reasonBitrateMedium": "Moderate bitrate ({kbps} kbps); compression artifacts are more likely.",
+  "@reasonBitrateMedium": {
+    "placeholders": {
+      "kbps": { "type": "int" }
+    }
+  },
+  "reasonBitrateLow": "Low bitrate ({kbps} kbps), causing noticeable frequency cutoff and detail loss.",
+  "@reasonBitrateLow": {
+    "placeholders": {
+      "kbps": { "type": "int" }
+    }
+  },
+  "reasonBitrateUnknown": "Bitrate metadata was unavailable or very low.",
+  "reasonSampleRateHiRes": "Hi-Res sample rate ({khz} kHz) capable of ultrasonic detail beyond 24 kHz.",
+  "@reasonSampleRateHiRes": {
+    "placeholders": {
+      "khz": { "type": "String" }
+    }
+  },
+  "reasonSampleRateStudio": "Studio-grade sample rate ({khz} kHz) with clean extension up to 24 kHz.",
+  "@reasonSampleRateStudio": {
+    "placeholders": {
+      "khz": { "type": "String" }
+    }
+  },
+  "reasonSampleRateCd": "Standard CD-quality sample rate ({khz} kHz), covering up to 22.05 kHz.",
+  "@reasonSampleRateCd": {
+    "placeholders": {
+      "khz": { "type": "String" }
+    }
+  },
+  "reasonSampleRateLow": "Below CD sample rate ({khz} kHz), limiting upper frequency bandwidth.",
+  "@reasonSampleRateLow": {
+    "placeholders": {
+      "khz": { "type": "String" }
+    }
+  },
+  "reasonBitDepthDsd": "DSD 1-bit high-rate stream ({khz} kHz) with studio dynamic range.",
+  "@reasonBitDepthDsd": {
+    "placeholders": {
+      "khz": { "type": "String" }
+    }
+  },
+  "reasonBitDepth24": "24-bit depth provides extended studio dynamic range (~144 dB theoretical).",
+  "reasonBitDepth16": "16-bit standard CD depth (~96 dB dynamic range).",
+  "reasonBitDepthLow": "Reduced or unreported bit depth ({bits} bit).",
+  "@reasonBitDepthLow": {
+    "placeholders": {
+      "bits": { "type": "int" }
+    }
+  },
+  "ratingCaveatNote": "Note: this score evaluates file metadata and container format. Open the HD Spectrogram to visually verify it is not a transcoded or upsampled fake.",
+  "openHdSpectrogram": "Open HD Spectrogram"
 }
