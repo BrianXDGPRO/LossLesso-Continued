@@ -1,0 +1,5 @@
+LossLesso-Continued v1.0.0:
+- New 1600x1024 HD FFT engine (inspired by Spek layout, built from scratch in Dart) with 16x vector zoom, 4096-pt Re-FFT, and inline cutoff line toggle
+- Fidelity score breakdown explaining each metric out of 100
+- Full Navidrome / OpenSubsonic integration with RAW streaming and download progress
+- Local folder explorer tab, background mini player, synced spectrogram playhead, and responsive tablet UI

@@ -1,0 +1,11 @@
+LossLesso is an offline and self-hosted audio fidelity analyzer and player for Android (maintained in LossLesso-Continued). Verify whether your FLAC, WAV, ALAC, or Hi-Res files are genuinely lossless or upsampled/transcoded fakes using a true high-definition spectrogram engine.
+
+Key Features:
+
+- HD Spectrogram Engine (1600x1024): Independent Radix-2 Cooley-Tukey FFT engine built from scratch in Dart with Hann and Blackman-Harris windows, coherent-gain dBFS normalization, and Hi-Res support up to 192 kHz. Its classic palette and layout are visually inspired by Spek for familiarity without using Spek's engine or code.
+- 16x Vector Zoom & On-Demand Re-FFT: Axes, dB bar, stream info, and interactive Hz/dB crosshair stay crisp at any magnification. Deep zoom automatically runs a 4096-pt HD Re-FFT over the visible viewport.
+- Cutoff Detection & Toggle: Automatically highlights frequency brickwall shelves (16 kHz / 18-20 kHz) to spot lossy transcodes, with an inline toggle to show or hide the dashed cutoff line in both standard and fullscreen modes.
+- Fidelity Score Breakdown: Explains every rating out of 100 across Format, Bitrate, Sample Rate, and Bit Depth, plus 2400x1200 HD PNG export.
+- Navidrome / OpenSubsonic Client: Salted MD5 token auth (v1.16.1), RAW untouched streaming, and live-progress downloads straight into the HD spectrogram inspector.
+- Local Music Explorer & Persistent Player: Browse device music folders without duplicating files, play in the background with a compact mini player, and track playback live with an optional synced cursor line on the spectrogram.
+- Privacy-First & Bilingual: Works completely offline with no ads, telemetry, or trackers, and adapts automatically to English and Spanish.

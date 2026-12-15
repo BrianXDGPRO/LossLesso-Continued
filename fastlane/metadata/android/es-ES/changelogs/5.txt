@@ -1,0 +1,5 @@
+LossLesso-Continued v1.0.0:
+- Nuevo motor FFT HD 1600x1024 propio en Dart (estética inspirada en Spek), zoom vectorial 16x, Re-FFT 4096-pt e interruptor para la línea de cutoff
+- Desglose detallado de la puntuación de fidelidad sobre 100
+- Integración con Navidrome / OpenSubsonic con streaming RAW y descarga con progreso
+- Pestaña Local, mini reproductor en segundo plano, línea sincronizada en espectrograma e interfaz para tablet

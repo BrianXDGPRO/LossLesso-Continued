@@ -54,3 +54,8 @@ spectrogram_matplotlib.py
 spectrogram_visualizer.ipynb
 spek_spectrogram.html
 spek_spectrogram_matplotlib.png
+
+# Release signing secrets (never commit)
+android/key.properties
+*.jks
+*.keystore

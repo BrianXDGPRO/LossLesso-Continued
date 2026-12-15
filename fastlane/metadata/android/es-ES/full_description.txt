@@ -1,0 +1,11 @@
+LossLesso es un analizador de fidelidad de audio y reproductor para Android sin rastreadores (mantenido en LossLesso-Continued). Comprueba si tus archivos FLAC, WAV, ALAC o Hi-Res son realmente sin pérdida o reconversiones falsas mediante un motor de espectrogramas en alta definición.
+
+Características principales:
+
+- Motor de Espectrograma HD (1600x1024): Motor FFT Radix-2 Cooley-Tukey propio desarrollado desde cero en Dart con ventanas Hann y Blackman-Harris, normalización dBFS y soporte Hi-Res hasta 192 kHz. Su paleta clásica y diseño están inspirados visualmente en Spek para facilitar su lectura, sin utilizar el motor ni código de Spek.
+- Zoom Vectorial 16x y Re-FFT Bajo Demanda: Ejes, barra de dB, encabezado de stream y cursor Hz/dB siempre nítidos. Al ampliar profundamente ejecuta un Re-FFT de 4096 puntos sobre la región visible.
+- Detección e Interruptor de Cutoff: Resalta cortes brickwall (16 kHz / 18-20 kHz) para detectar archivos reconvertidos e incluye botón directo para mostrar u ocultar la línea de corte en vista normal y pantalla completa.
+- Desglose de Puntuación: Explica cada calificación sobre 100 según Formato, Bitrate, Frecuencia de muestreo y Profundidad de bits, además de exportación PNG a 2400x1200.
+- Integración con Navidrome / OpenSubsonic: Autenticación segura por token MD5 con salt (v1.16.1), streaming en calidad RAW y descarga con barra de porcentaje hacia el análisis HD.
+- Explorador Local y Reproductor Persistente: Explora carpetas locales sin duplicar archivos, reproduce en segundo plano con mini reproductor flotante y sigue la pista con una línea sincronizada opcional sobre el espectrograma.
+- Privacidad y Bilingüe: Sin anuncios ni telemetría, con soporte completo en Español e Inglés.
